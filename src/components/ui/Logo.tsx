@@ -70,8 +70,8 @@ export function Logo({ size = 'md', tone = 'brand', showWordmark = true, classNa
     <span className={cn('inline-flex items-center gap-2', className)}>
       <LogoMark tone={tone} className={cn(styles.mark, 'w-auto')} title={showWordmark ? undefined : 'ChambeaYA!'} />
       {showWordmark && (
-        <span className={cn('font-extrabold tracking-tight', styles.text, isBrand ? 'text-ink' : 'text-white')}>
-          Chambea<span className={isBrand ? 'text-primary-600' : 'text-secondary-100'}>YA!</span>
+        <span className={cn('font-extrabold tracking-tight', styles.text, isBrand ? 'text-logo-ink' : 'text-white')}>
+          Chambea<span className={isBrand ? 'text-original-teal' : 'text-logo-inverse'}>YA!</span>
         </span>
       )}
     </span>

@@ -224,7 +224,7 @@ function JourneyScreen({ id, userId }: { id: string; userId: string }) {
                 {terminated && <p className="text-label text-ink-muted">Seguimiento finalizado.</p>}
                 {destinationData && status !== 'cancelled' && (
                   <div className="flex items-start gap-2 text-label text-ink-muted">
-                    <MapPin className="mt-0.5 size-4 shrink-0 text-primary-600" aria-hidden />
+                    <MapPin className="mt-0.5 size-4 shrink-0 text-original-teal" aria-hidden />
                     <div className="min-w-0 wrap-break-word">
                       <p>{destinationData.address}</p>
                       {destinationData.reference && <p>{destinationData.reference}</p>}

@@ -32,7 +32,7 @@ export function Select({ leftIcon: LeftIcon, invalid = false, className, ref, ch
           'disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-ink-subtle',
           invalid
             ? 'border-danger-500 focus:border-danger-600 focus:ring-danger-500/15'
-            : 'border-border hover:border-border-strong focus:border-primary-500 focus:ring-primary-500/15',
+            : 'border-border-strong hover:border-primary-600 focus:border-primary-500 focus:ring-primary-500/15',
           LeftIcon && 'pl-11',
           className,
         )}

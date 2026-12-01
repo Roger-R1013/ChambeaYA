@@ -9,7 +9,7 @@ export function AuthLayout() {
     <div className="flex min-h-dvh bg-white">
       <aside className="relative hidden w-[46%] max-w-[640px] flex-col overflow-hidden bg-brand-gradient p-10 text-white lg:flex xl:p-12">
         <div
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgb(255_255_255/0.18),transparent_40%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgb(255_255_255/0.06),transparent_40%)]"
           aria-hidden
         />
         <Logo tone="white" size="md" className="relative" />

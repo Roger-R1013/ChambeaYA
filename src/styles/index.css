@@ -3,8 +3,7 @@
 
 /* ==========================================================================
    ChambeaYA! Design Tokens
-   Brand palette is fixed; derived shades keep WCAG AA contrast where text
-   sits on brand surfaces (primary-600+ with white text >= 4.5:1).
+   Brand shades prioritize contrast for text, controls, and focus indicators.
    ========================================================================== */
 @theme {
   /* Typography */
@@ -40,33 +39,38 @@
   --text-micro--font-weight: 600;
 
   /* Brand */
-  --color-primary-50: #e8f8f7;
-  --color-primary-100: #c8eeec;
-  --color-primary-200: #94dcd8;
-  --color-primary-300: #57c6c1;
-  --color-primary-400: #22b0ac;
-  --color-primary-500: #039f9c;
-  --color-primary-600: #037f7d;
-  --color-primary-700: #036b72;
-  --color-primary-800: #03576a;
-  --color-primary-900: #043f4f;
-
-  --color-secondary-100: #ccf5ef;
-  --color-secondary-500: #03ccad;
+  --color-primary-50: #edf4f3;
+  --color-primary-100: #dcebe9;
+  --color-primary-200: #b9d7d4;
+  --color-primary-300: #90bdb8;
+  --color-primary-400: #519f98;
+  --color-primary-500: #158c86;
+  --color-primary-600: #087f7c;
+  --color-primary-700: #065f60;
+  --color-primary-800: #064f53;
+  --color-primary-900: #06464b;
 
   --color-accent-50: #fff4e5;
   --color-accent-100: #ffe3bf;
   --color-accent-500: #ff8a00;
   --color-accent-700: #b35f00;
 
-  /* Neutrals (tinted toward Text Dark #030F31) */
-  --color-ink: #030f31;
-  --color-ink-muted: #4a5875;
-  --color-ink-subtle: #6b7891;
-  --color-surface: #f4f8fb;
-  --color-surface-muted: #eaf0f5;
-  --color-border: #dde5ee;
-  --color-border-strong: #c3cfdc;
+  /* Neutrals */
+  --color-ink: #0f172a;
+  --color-ink-muted: #465367;
+  --color-ink-subtle: #5e697b;
+  --color-surface: #edf0f3;
+  --color-surface-muted: #e7ebef;
+  --color-border: #d8dee5;
+  --color-border-strong: #7a8796;
+
+  /* Original colors for the wordmark and map markers */
+  --color-logo-ink: #030f31;
+  --color-logo-inverse: #ccf5ef;
+  --color-original-teal: #037f7d;
+  --color-map-target: #036b72;
+  --color-map-focus: #039f9c;
+  --color-map-selection: #57c6c1;
 
   /* Feedback */
   --color-success-50: #e9f9f1;
@@ -87,11 +91,11 @@
   --radius-2xl: 1.5rem;
 
   /* Elevation (ink-tinted, low opacity) */
-  --shadow-xs: 0 1px 2px rgb(3 15 49 / 0.05);
-  --shadow-sm: 0 1px 3px rgb(3 15 49 / 0.06), 0 1px 2px rgb(3 15 49 / 0.04);
-  --shadow-md: 0 6px 16px -4px rgb(3 15 49 / 0.08), 0 2px 6px -2px rgb(3 15 49 / 0.05);
-  --shadow-lg: 0 16px 32px -12px rgb(3 15 49 / 0.14), 0 4px 10px -4px rgb(3 15 49 / 0.06);
-  --shadow-brand: 0 10px 24px -10px rgb(3 127 125 / 0.55);
+  --shadow-xs: 0 1px 2px color-mix(in srgb, var(--color-ink) 5%, transparent);
+  --shadow-sm: 0 1px 3px color-mix(in srgb, var(--color-ink) 6%, transparent), 0 1px 2px color-mix(in srgb, var(--color-ink) 4%, transparent);
+  --shadow-md: 0 6px 16px -4px color-mix(in srgb, var(--color-ink) 8%, transparent), 0 2px 6px -2px color-mix(in srgb, var(--color-ink) 5%, transparent);
+  --shadow-lg: 0 16px 32px -12px color-mix(in srgb, var(--color-ink) 14%, transparent), 0 4px 10px -4px color-mix(in srgb, var(--color-ink) 6%, transparent);
+  --shadow-brand: 0 10px 24px -10px color-mix(in srgb, var(--color-primary-600) 55%, transparent);
 
   /* Motion */
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
@@ -125,7 +129,16 @@
 }
 
 @utility bg-brand-gradient {
-  background-image: linear-gradient(135deg, #03ccad 0%, #039f9c 50%, #03576a 100%);
+  background-image: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-primary-700) 90%, var(--color-primary-600)) 0%,
+    var(--color-primary-700) 50%,
+    var(--color-primary-900) 100%
+  );
+}
+
+@utility bg-map-marker-gradient {
+  background-image: linear-gradient(135deg, #03ccad 0%, var(--color-map-focus) 50%, #03576a 100%);
 }
 
 @utility container-app {

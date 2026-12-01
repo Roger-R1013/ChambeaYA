@@ -20,7 +20,7 @@ export function HomeHero({ user }: { user: User | null }) {
       className="relative overflow-hidden rounded-b-[1.75rem] bg-brand-gradient px-4 pt-6 pb-7 text-white sm:px-6 md:mt-6 md:rounded-2xl md:px-8 md:py-10 lg:px-10"
     >
       <div
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_90%_0%,rgb(255_255_255/0.22),transparent_45%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_90%_0%,rgb(255_255_255/0.04),transparent_45%)]"
         aria-hidden
       />
       <div className="pointer-events-none absolute -right-16 -bottom-24 hidden size-80 rounded-full border border-white/15 md:block" aria-hidden />

@@ -106,15 +106,15 @@ function renderMarker(element: HTMLElement, item: VectorMarker) {
   if (item.kind !== 'worker') {
     visual.className = cn(
       'block rounded-full border-[3px] border-white shadow-md',
-      item.kind === 'viewer' ? 'size-5 bg-primary-600' : 'size-6 bg-accent-500',
+      item.kind === 'viewer' ? 'size-5 bg-original-teal' : 'size-6 bg-accent-500',
     )
     element.replaceChildren(visual)
     return
   }
 
   visual.className = cn(
-    'relative flex size-11 items-center justify-center rounded-full bg-brand-gradient text-label font-semibold text-white shadow-md',
-    item.selected ? 'ring-4 ring-primary-300' : 'ring-2 ring-white',
+    'relative flex size-11 items-center justify-center rounded-full bg-map-marker-gradient text-label font-semibold text-white shadow-md',
+    item.selected ? 'ring-4 ring-map-selection' : 'ring-2 ring-white',
   )
   visual.textContent = item.text ?? ''
   if (item.avatar) {
@@ -268,7 +268,7 @@ export function VectorMap({
         const element = document.createElement(item.kind === 'worker' && onSelect ? 'button' : 'div')
         if (element instanceof HTMLButtonElement) {
           element.type = 'button'
-          element.className = 'cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500'
+          element.className = 'cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-map-focus'
           element.addEventListener('click', (event) => {
             event.stopPropagation()
             selection.current?.(item.id)

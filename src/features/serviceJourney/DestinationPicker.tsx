@@ -65,7 +65,7 @@ export function DestinationPicker({ id, destination, onSave, onCancel }: {
       <VectorMap label="Seleccionar ubicación del servicio" className="h-[min(62dvh,36rem)] min-h-72"
         style={style} center={initial} zoom={15} focus={focus}
         onCenterChange={setCenter} onMovingChange={setMoving} onReady={markReady}>
-        <MapPin aria-hidden className="pointer-events-none absolute top-1/2 left-1/2 z-10 size-10 -translate-x-1/2 -translate-y-full fill-white text-primary-700 drop-shadow-md" />
+        <MapPin aria-hidden className="pointer-events-none absolute top-1/2 left-1/2 z-10 size-10 -translate-x-1/2 -translate-y-full fill-white text-map-target drop-shadow-md" />
       </VectorMap>
       <div className="flex flex-col gap-1 text-label text-ink-muted">
         <p>Mueve el mapa hasta colocar el marcador sobre el destino.</p>
