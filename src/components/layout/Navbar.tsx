@@ -8,6 +8,8 @@ import { cn } from '@/lib/cn'
 import type { User } from '@/types/user'
 import { getFullName } from '@/utils/format'
 
+const RESPONSIVE_AUTH_BUTTON = 'max-lg:min-h-11 max-lg:min-w-11 max-sm:px-1.5 max-sm:text-xs md:max-lg:px-2'
+
 export function Navbar({ user, isLoading }: { user: User | null; isLoading: boolean }) {
   const location = useLocation()
   const hasAccount = Boolean(user?.accountType)
@@ -15,9 +17,13 @@ export function Navbar({ user, isLoading }: { user: User | null; isLoading: bool
 
   return (
     <header className={cn('sticky top-0 z-40 border-b border-navy-muted bg-navy backdrop-blur-md', hasAccount && 'hidden md:block')}>
-      <div className="container-app flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 md:flex-nowrap md:gap-x-2 lg:gap-x-6">
+      <div className="container-app flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 max-sm:gap-x-1.5 max-sm:px-2 md:flex-nowrap md:gap-x-2 md:max-lg:px-5 lg:gap-x-6">
         <Link to={hasAccount ? ROUTES.home : ROUTES.publicHome} aria-label="ChambeaYA! - Inicio" className="shrink-0 rounded-md">
-          <Logo tone="dark" size="sm" className="max-sm:[&>span]:hidden" />
+          <Logo
+            tone="dark"
+            size="sm"
+            className="max-sm:gap-1 max-sm:[&>svg]:h-[clamp(1.25rem,6vw,1.75rem)] max-sm:[&>span]:text-[clamp(0.875rem,4vw,1.125rem)] max-sm:[&>span]:leading-tight"
+          />
         </Link>
 
         <nav aria-label="Navegación principal" className="hidden md:block">
@@ -31,7 +37,7 @@ export function Navbar({ user, isLoading }: { user: User | null; isLoading: bool
                     to={to}
                     aria-current={active ? (to.includes('#') ? 'location' : 'page') : undefined}
                     className={cn(
-                      'flex h-10 items-center gap-1.5 rounded-md px-2 text-label transition-colors duration-200 lg:gap-2 lg:px-3.5',
+                      'flex h-10 items-center gap-1.5 rounded-md px-2 text-label transition-colors duration-200 md:max-lg:gap-1 md:max-lg:px-1.5 lg:gap-2 lg:px-3.5',
                       active ? 'bg-navy-muted text-primary-200' : 'text-white/85 hover:bg-navy-muted hover:text-white',
                     )}
                   >
@@ -54,9 +60,20 @@ export function Navbar({ user, isLoading }: { user: User | null; isLoading: bool
           user ? (
             <Link to={ROUTES.accountType} className={buttonStyles({ size: 'sm' })}>Completar cuenta</Link>
           ) : (
-            <div className="flex flex-wrap gap-1.5">
-              <Link to={ROUTES.login} className={buttonStyles({ variant: 'outline', size: 'sm', className: 'border-white/60 bg-transparent text-white hover:border-white hover:bg-navy-muted' })}>Iniciar sesión</Link>
-              <Link to={ROUTES.register} className={buttonStyles({ size: 'sm', className: 'ring-1 ring-primary-400' })}>Crear cuenta</Link>
+            <div className="flex flex-wrap gap-1.5 max-sm:gap-1">
+              <Link to={ROUTES.login} className={buttonStyles({
+                variant: 'outline',
+                size: 'sm',
+                className: cn('border-white/60 bg-transparent text-white hover:border-white hover:bg-navy-muted', RESPONSIVE_AUTH_BUTTON),
+              })}>
+                Iniciar sesión
+              </Link>
+              <Link to={ROUTES.register} className={buttonStyles({
+                size: 'sm',
+                className: cn('ring-1 ring-primary-400', RESPONSIVE_AUTH_BUTTON),
+              })}>
+                Crear cuenta
+              </Link>
             </div>
           )
         )}
