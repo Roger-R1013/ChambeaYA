@@ -1,0 +1,203 @@
+/* Keep the approved desktop layout at Tailwind's md breakpoint. */
+@media (width < 48rem) {
+  .search-workspace {
+    container-type: size;
+    gap: 0;
+    padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+
+  .search-professionals-sheet {
+    --sheet-collapsed: 2.875rem;
+    --sheet-limit: max(var(--sheet-collapsed), min(76cqh, calc(100cqh - min(10.75rem, 28cqh))));
+    --sheet-height: var(--sheet-collapsed);
+    height: clamp(var(--sheet-collapsed), var(--search-sheet-drag-height, var(--sheet-height)), var(--sheet-limit));
+    z-index: 1;
+    border-width: 1px 0 0;
+    border-radius: 0.875rem 0.875rem 0 0;
+    box-shadow: 0 -2px 8px rgb(11 31 58 / 0.08);
+  }
+
+  .search-professionals-sheet[data-sheet-position='middle'] {
+    --sheet-height: clamp(var(--sheet-collapsed), 46cqh, 23rem);
+  }
+
+  .search-professionals-sheet[data-sheet-position='expanded'] {
+    --sheet-height: var(--sheet-limit);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .search-professionals-sheet:not([data-sheet-dragging]) {
+      transition: height 190ms ease-out;
+    }
+  }
+
+  .search-professionals-sheet[data-sheet-dragging] > .search-sheet-body {
+    display: flex;
+  }
+
+  .search-map-primary {
+    inset-inline-end: 0.5rem;
+    gap: 0.25rem;
+    max-width: none;
+  }
+
+  .search-map-filters {
+    grid-template-columns: minmax(0, auto) auto;
+    max-width: calc(100% - 5.625rem);
+    gap: 0.25rem;
+  }
+
+  .search-map-categories {
+    max-height: max(3.25rem, min(24rem, calc(100cqh - 7rem)));
+  }
+
+  .search-map-messages {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    max-width: calc(100% - 3.5rem);
+    max-height: max(3rem, calc(100cqh - 10rem));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    pointer-events: auto;
+  }
+
+  .search-map-notice {
+    inset: 6.75rem 3.75rem auto 0.5rem;
+    padding: 0.5rem;
+  }
+
+  .search-map .maplibregl-ctrl-top-right {
+    top: 3.5rem;
+  }
+
+  .search-map .maplibregl-ctrl-top-right .maplibregl-ctrl-group {
+    display: flex;
+    margin: 0 0.5rem 0 0;
+    border-radius: 0.625rem;
+    box-shadow: 0 1px 5px rgb(11 31 58 / 0.18);
+  }
+
+  .search-map .maplibregl-ctrl-top-right button {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: inherit;
+  }
+
+  .search-map .maplibregl-ctrl-top-right button + button {
+    border-top: 0;
+    border-left: 1px solid var(--color-border);
+  }
+
+  .search-map .maplibregl-ctrl-bottom-right {
+    max-width: 100%;
+  }
+
+  .search-map .maplibregl-ctrl-attrib {
+    background-color: rgb(255 255 255 / 0.88);
+    font-size: 0.6875rem;
+    line-height: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+
+  @container (height < 18rem) {
+    .search-map-tools {
+      flex-direction: row;
+    }
+
+    .search-map-summary {
+      max-width: calc(100% - 10rem);
+    }
+
+    .search-map-layers {
+      right: 0;
+      bottom: calc(100% + 0.375rem);
+      margin-right: 0;
+      max-height: min(10rem, calc(100cqh - 4.875rem));
+    }
+  }
+
+  /* Very little map is visible with the panel fully open on a short screen. */
+  @container (height < 10.75rem) {
+    .search-map-tools,
+    .search-map-summary {
+      display: none;
+    }
+  }
+
+  @container (height < 7.25rem) {
+    .search-map-filters,
+    .search-map .maplibregl-ctrl-top-right {
+      display: none;
+    }
+  }
+
+  @media (32rem <= width) and (height < 26rem) {
+    .search-map-primary {
+      display: grid;
+      inset-block-start: 0.25rem;
+      inset-inline-end: 5.875rem;
+      grid-template-columns: minmax(8rem, 1fr) minmax(0, 14rem);
+    }
+
+    .search-map-filters {
+      max-width: 100%;
+    }
+
+    .search-map-messages {
+      grid-column: 1 / -1;
+    }
+
+    .search-map-categories {
+      max-height: max(3.25rem, min(24rem, calc(100cqh - 4.25rem)));
+    }
+
+    .search-map .maplibregl-ctrl-top-right {
+      top: 0.375rem;
+    }
+
+    @container (height >= 3.875rem) {
+      .search-map-filters {
+        display: grid;
+      }
+
+      .search-map .maplibregl-ctrl-top-right {
+        display: block;
+      }
+    }
+
+    @container (height >= 7.75rem) {
+      .search-map-tools,
+      .search-map-summary {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 0.25rem;
+      }
+    }
+  }
+
+  /* Temporarily clear space for the active input while the software keyboard is up. */
+  [data-search-keyboard] .search-professionals-sheet {
+    height: var(--sheet-collapsed);
+    transition: none;
+  }
+
+  [data-search-keyboard] > nav {
+    padding-bottom: 0;
+  }
+
+  [data-search-keyboard] .search-sheet-body,
+  [data-search-keyboard] .search-map-filters,
+  [data-search-keyboard] .search-map-tools,
+  [data-search-keyboard] .search-map-summary,
+  [data-search-keyboard] .search-map-messages,
+  [data-search-keyboard] .search-map .maplibregl-ctrl-top-right {
+    display: none;
+  }
+
+  [data-search-keyboard] .search-map-primary {
+    display: flex;
+    inset-inline-end: 0.5rem;
+  }
+}

@@ -4,13 +4,14 @@ import { cn } from '@/lib/cn'
 import type { AccountType } from '@/types/user'
 
 /** Mobile-only bottom tab bar. */
-export function BottomNavigation({ accountType }: { accountType?: AccountType | null }) {
+export function BottomNavigation({ accountType, searchLayout = false }: { accountType?: AccountType | null; searchLayout?: boolean }) {
   const location = useLocation()
   const items = getNavItems(accountType)
   return (
     <nav
       aria-label="Navegación principal"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-navy-muted bg-navy pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+      className={cn('fixed inset-x-0 bottom-0 z-40 border-t border-navy-muted bg-navy pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden',
+        searchLayout && 'max-md:relative max-md:shrink-0 max-md:pr-[env(safe-area-inset-right)] max-md:pl-[env(safe-area-inset-left)]')}
     >
       <ul className="mx-auto grid max-w-md" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
         {items.map((item) => {

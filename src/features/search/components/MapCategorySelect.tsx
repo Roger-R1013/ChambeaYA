@@ -1,7 +1,9 @@
-import { createElement, useEffect, useId, useRef, useState } from 'react'
+import { createElement } from 'react'
 import { ChevronDown, Grid2X2 } from 'lucide-react'
 import { buttonStyles } from '@/components/ui/button.styles'
 import { getCategoryIcon } from '@/features/categories/categoryIcons'
+import { useMapDropdown } from '@/features/search/useMapDropdown'
+import { SEARCH_MOBILE_MEDIA } from '@/features/search/useSearchViewport'
 import type { AsyncState } from '@/hooks/useAsyncData'
 import { cn } from '@/lib/cn'
 import type { Category } from '@/types/category'
@@ -14,25 +16,8 @@ interface MapCategorySelectProps {
 }
 
 export function MapCategorySelect({ categories, categoryId, counts, onChange }: MapCategorySelectProps) {
-  const [open, setOpen] = useState(false)
-  const wrapper = useRef<HTMLDivElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
-  const panelId = useId()
+  const { open, setOpen, wrapper, trigger, panelId, close } = useMapDropdown()
   const selected = categories.data?.find((option) => option.id === categoryId)
-
-  useEffect(() => {
-    if (!open) return
-    function dismiss(event: PointerEvent) {
-      if (event.target instanceof Node && !wrapper.current?.contains(event.target)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', dismiss)
-    return () => document.removeEventListener('pointerdown', dismiss)
-  }, [open])
-
-  function close() {
-    setOpen(false)
-    trigger.current?.focus()
-  }
 
   return (
     <div ref={wrapper} className="relative min-w-0" onKeyDown={(event) => {
@@ -41,10 +26,11 @@ export function MapCategorySelect({ categories, categoryId, counts, onChange }: 
         close()
       }
     }} onBlur={(event) => {
-      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+      if (!event.currentTarget.contains(event.relatedTarget)
+        && (event.relatedTarget || !window.matchMedia(SEARCH_MOBILE_MEDIA).matches)) setOpen(false)
     }}>
       <button ref={trigger} type="button" aria-controls={panelId} aria-expanded={open}
-        className={buttonStyles({ variant: 'outline', size: 'sm', className: 'h-11 w-full gap-1 px-2 shadow-sm sm:gap-2 sm:px-3' })}
+        className={buttonStyles({ variant: 'outline', size: 'sm', className: 'h-11 w-full gap-1 px-2 shadow-sm max-md:rounded-lg sm:gap-2 sm:px-3' })}
         onClick={() => setOpen(!open)}>
         {createElement(selected ? getCategoryIcon(selected.id) : Grid2X2, {
           className: 'size-4 shrink-0 text-primary-700', 'aria-hidden': true,
@@ -55,7 +41,7 @@ export function MapCategorySelect({ categories, categoryId, counts, onChange }: 
         <ChevronDown className={cn('size-4 shrink-0 transition-transform', open && 'rotate-180')} aria-hidden />
       </button>
       <div id={panelId} hidden={!open}
-        className="absolute top-full left-0 z-20 mt-2 max-h-[min(calc(100cqh-7.75rem),25rem)] w-58 max-w-[calc(100vw-5rem)] overflow-y-auto overscroll-contain rounded-lg border border-border bg-white p-1.5 shadow-lg">
+        className="search-map-categories absolute top-full left-0 z-20 mt-2 max-h-[min(calc(100cqh-7.75rem),25rem)] w-58 max-w-[calc(100vw-5rem)] overflow-y-auto overscroll-contain rounded-lg border border-border bg-white p-1.5 shadow-lg max-md:mt-1 max-md:[&_button]:min-h-11">
         <button type="button" aria-pressed={!categoryId}
           className="flex min-h-10 w-full items-center gap-2.5 rounded-md px-2 text-left text-label text-ink hover:bg-surface-muted aria-pressed:bg-primary-50 aria-pressed:font-semibold aria-pressed:text-primary-800"
           onClick={() => { onChange(''); close() }}>

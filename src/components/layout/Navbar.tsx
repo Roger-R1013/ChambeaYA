@@ -10,14 +10,16 @@ import { getFullName } from '@/utils/format'
 
 const RESPONSIVE_AUTH_BUTTON = 'max-lg:min-h-11 max-lg:min-w-11 max-sm:px-1.5 max-sm:text-xs md:max-lg:px-2'
 
-export function Navbar({ user, isLoading }: { user: User | null; isLoading: boolean }) {
+export function Navbar({ user, isLoading, searchLayout = false }: { user: User | null; isLoading: boolean; searchLayout?: boolean }) {
   const location = useLocation()
   const hasAccount = Boolean(user?.accountType)
   const navItems = getNavItems(user?.accountType)
 
   return (
-    <header className={cn('sticky top-0 z-40 border-b border-navy-muted bg-navy backdrop-blur-md', hasAccount && 'hidden md:block')}>
-      <div className="container-app flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 max-sm:gap-x-1.5 max-sm:px-2 md:flex-nowrap md:gap-x-2 md:max-lg:px-5 lg:gap-x-6">
+    <header className={cn('sticky top-0 z-40 border-b border-navy-muted bg-navy backdrop-blur-md', hasAccount && 'hidden md:block',
+      searchLayout && 'max-md:shrink-0 max-md:pt-[env(safe-area-inset-top)]')}>
+      <div className={cn('container-app flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 max-sm:gap-x-1.5 max-sm:px-2 md:flex-nowrap md:gap-x-2 md:max-lg:px-5 lg:gap-x-6',
+        searchLayout && 'max-md:min-h-12 max-md:py-0.5 max-md:pr-[max(0.5rem,env(safe-area-inset-right))] max-md:pl-[max(0.5rem,env(safe-area-inset-left))]')}>
         <Link to={hasAccount ? ROUTES.home : ROUTES.publicHome} aria-label="ChambeaYA! - Inicio" className="shrink-0 rounded-md">
           <Logo
             tone="dark"

@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { ChevronDown, MapPinOff, SearchX } from 'lucide-react'
+import { MapPinOff, SearchX } from 'lucide-react'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -8,12 +8,13 @@ import { WorkerCard } from '@/features/workers/components/WorkerCard'
 import type { useDirectoryPages } from '@/features/search/useDirectoryPages'
 import { cn } from '@/lib/cn'
 import type { NearbyWorker } from '@/types/worker'
+import { SearchSheetHandle, type SearchSheetPosition } from './SearchSheetHandle'
 
 export type DirectoryScope = 'city' | 'zone'
 
 interface ProfessionalsPanelProps {
-  expanded: boolean
-  onToggle: () => void
+  position: SearchSheetPosition
+  onPositionChange: (position: SearchSheetPosition) => void
   scope: DirectoryScope
   onScopeChange: (scope: DirectoryScope) => void
   scopeSummary: string
@@ -31,10 +32,12 @@ const SCOPES = [
 ] as const
 
 export function ProfessionalsPanel({
-  expanded, onToggle, scope, onScopeChange, scopeSummary, directory, localWorkerIds,
+  position, onPositionChange, scope, onScopeChange, scopeSummary, directory, localWorkerIds,
   selection, onClearSelection, onViewProfile, onShowOnMap,
 }: ProfessionalsPanelProps) {
   const bodyId = useId()
+  const count = directory.data?.total
+  const countLabel = count === undefined ? undefined : `${count} ${scope === 'city' ? 'en Santa Cruz' : 'en tu zona'}`
   const workers = directory.data?.workers ?? []
   const featured = workers.filter((worker) => worker.availability === 'available' && (worker.reputation?.ratingCount ?? 0) > 0)
   const featuredIds = new Set(featured.map((worker) => worker.id))
@@ -54,14 +57,12 @@ export function ProfessionalsPanel({
   }
 
   return (
-    <aside aria-label="Profesionales destacados" className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-white">
-      <button type="button" aria-expanded={expanded} aria-controls={bodyId} onClick={onToggle}
-        className="flex min-h-12 shrink-0 items-center justify-between gap-2 px-3 text-left text-heading text-ink focus-visible:outline-offset-[-3px] md:hidden">
-        Profesionales destacados
-        <ChevronDown className={cn('size-5 shrink-0 text-primary-700', !expanded && 'rotate-180')} aria-hidden />
-      </button>
-      <div id={bodyId} className={cn('min-h-0 flex-1 flex-col md:flex', expanded ? 'flex' : 'hidden')}>
-        <div className="shrink-0 border-b border-border/70 px-2.5 pb-2 md:p-3">
+    <aside data-sheet-position={position} aria-label="Profesionales destacados"
+      className="search-professionals-sheet flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-white">
+      <SearchSheetHandle bodyId={bodyId} position={position}
+        onPositionChange={onPositionChange} countLabel={countLabel} />
+      <div id={bodyId} className={cn('search-sheet-body min-h-0 flex-1 flex-col md:flex', position === 'collapsed' ? 'hidden' : 'flex')}>
+        <div className="search-sheet-scope shrink-0 border-b border-border/70 px-2.5 pb-2 md:p-3">
           <h2 className="hidden text-heading text-ink md:block">Profesionales destacados</h2>
           <div className="grid grid-cols-2 gap-1 rounded-lg bg-surface-muted p-1 md:mt-2" role="group" aria-label="Alcance de los destacados">
             {SCOPES.map(({ id, label }) => (
