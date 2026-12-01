@@ -1,5 +1,5 @@
 export const ROUTES = {
-  splash: '/',
+  publicHome: '/',
   welcome: '/welcome',
   login: '/login',
   register: '/register',
@@ -19,12 +19,25 @@ export const ROUTES = {
   admin: '/admin',
 } as const
 
-export function buildWorkerDetailPath(workerId: string): string {
-  return ROUTES.workerDetail.replace(':workerId', encodeURIComponent(workerId))
+export function buildWorkerDetailPath(workerId: string, backTo?: string): string {
+  return workerPath(ROUTES.workerDetail, workerId, backTo)
 }
 
-export function buildRequestWorkerPath(workerId: string): string {
-  return ROUTES.requestWorker.replace(':workerId', encodeURIComponent(workerId))
+export function buildRequestWorkerPath(workerId: string, backTo?: string): string {
+  return workerPath(ROUTES.requestWorker, workerId, backTo)
+}
+
+function workerPath(template: string, workerId: string, backTo?: string): string {
+  const path = template.replace(':workerId', encodeURIComponent(workerId))
+  return backTo ? `${path}?${new URLSearchParams({ back: backTo })}` : path
+}
+
+export function readCatalogReturn(search: string): string | undefined {
+  const back = new URLSearchParams(search).get('back')
+  if (back === ROUTES.publicHome || back === ROUTES.home) return back
+  if (back && (back === ROUTES.search || back.startsWith(`${ROUTES.search}?`) || back.startsWith(`${ROUTES.search}#`))) {
+    return back
+  }
 }
 
 export function buildServiceRequestPath(requestId: string): string {

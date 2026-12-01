@@ -11,6 +11,7 @@ export interface ServiceRequestSummary {
   requested_date: string
   requested_time: string
   status: ServiceRequestStatus
+  completed_at: string | null
   agreed_amount_bob: number | null
   created_at: string
 }
@@ -29,6 +30,8 @@ export interface ServiceOffer {
 
 export interface ServiceRequestDetail extends ServiceRequestSummary {
   journey_status?: JourneyStatus | null
+  review_submitted: boolean | null
+  worker_avatar_url: string | null
   client_id: string
   worker_id: string
   revision: number

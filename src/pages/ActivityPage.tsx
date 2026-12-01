@@ -11,14 +11,14 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { buildServiceRequestPath, ROUTES } from '@/config/routes'
 import { useAuth } from '@/features/auth/hooks/useAuth'
-import { REQUEST_STATUS, requestMoney, requestSchedule, requestTimestamp } from '@/features/serviceRequests/presentation'
+import { COMPLETED_REQUEST, REQUEST_STATUS, requestMoney, requestSchedule, requestTimestamp } from '@/features/serviceRequests/presentation'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { REQUEST_PAGE_SIZE, serviceRequests } from '@/services/serviceRequests.service'
 import type { RequestRole, ServiceRequestListItem } from '@/types/serviceRequest'
 
 function RequestCard({ request, role }: { request: ServiceRequestListItem; role: RequestRole }) {
   const other = role === 'client' ? request.worker_name : request.client_name
-  const status = REQUEST_STATUS[request.status]
+  const status = request.completed_at ? COMPLETED_REQUEST : REQUEST_STATUS[request.status]
   const amount = request.agreed_amount_bob ?? request.current_offer?.amount_bob
   const amountLabel = request.status === 'accepted' ? 'Importe acordado' : 'Última propuesta'
   return (

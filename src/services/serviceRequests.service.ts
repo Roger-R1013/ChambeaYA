@@ -5,7 +5,7 @@ import type {
 } from '@/types/serviceRequest'
 
 export const REQUEST_PAGE_SIZE = 20
-const SUMMARY_COLUMNS = 'id, client_name, worker_name, category_name, description, requested_date, requested_time, status, agreed_amount_bob, created_at'
+const SUMMARY_COLUMNS = 'id, client_name, worker_name, category_name, description, requested_date, requested_time, status, agreed_amount_bob, created_at, completed_at'
 
 const MESSAGES: Record<string, string> = {
   service_request_invalid_worker: 'Selecciona un profesional válido.',

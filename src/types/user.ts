@@ -9,6 +9,7 @@ export interface User {
   phone: string
   accountType: AccountType | null
   avatarUrl?: string
+  signupReturnPath?: string
   createdAt: string
 }
 
@@ -24,6 +25,7 @@ export interface RegisterPayload {
   email: string
   phone: string
   password: string
+  returnPath?: string
   /**
    * Optional. The current UI flow picks it AFTER sign-up (onboarding screen ->
    * `set_account_type` RPC). If sent, it is validated again by the database trigger.

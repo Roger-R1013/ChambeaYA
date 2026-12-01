@@ -1,18 +1,14 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { User as SupabaseUser } from '@supabase/supabase-js'
 import { authService } from '@/services/auth.service'
-import type { AccountType, LoginCredentials, RegisterPayload, User } from '@/types/user'
+import type { AccountType, LoginCredentials, RegisterPayload, RegisterResult, User } from '@/types/user'
 import { AuthContext, type AuthContextValue } from './AuthContext'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
-  const loadProfile = useCallback(async (authUser: SupabaseUser | null) => {
-    if (!authUser) {
-      setUser(null)
-      return null
-    }
+  const loadProfile = useCallback(async (authUser: SupabaseUser) => {
     const profile = await authService.fetchProfile(authUser)
     setUser(profile)
     return profile
@@ -24,7 +20,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     authService
       .getSession()
-      .then((session) => (active ? loadProfile(session?.user ?? null) : null))
+      .then((session) => (active && session ? loadProfile(session.user) : null))
       .catch(() => {
         if (active) setUser(null)
       })
@@ -39,7 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       // Se difiere para no llamar a Supabase dentro del propio callback.
       setTimeout(() => {
-        if (active) loadProfile(session?.user ?? null).catch(() => setUser(null))
+        if (active && session) loadProfile(session.user).catch(() => setUser(null))
       }, 0)
     })
 
@@ -58,11 +54,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const register = useCallback(
-    async (payload: RegisterPayload) => {
+    async (payload: RegisterPayload): Promise<RegisterResult> => {
       const outcome = await authService.register(payload)
       // Si hay que confirmar el correo, todavía no hay sesión.
-      if (!outcome.session || !outcome.authUser) return null
-      return loadProfile(outcome.authUser)
+      if (!outcome.session || !outcome.authUser) return { status: 'confirmation_required', email: payload.email }
+      return { status: 'signed_in', user: await loadProfile(outcome.authUser) }
     },
     [loadProfile],
   )
@@ -79,7 +75,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshProfile = useCallback(async () => {
     const session = await authService.getSession()
-    return loadProfile(session?.user ?? null)
+    if (session) return loadProfile(session.user)
+    setUser(null)
+    return null
   }, [loadProfile])
 
   const logout = useCallback(async () => {
@@ -87,10 +85,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null)
   }, [])
 
-  const value = useMemo(
+  const value = useMemo<AuthContextValue>(
     () => ({ user, isLoading, isAuthenticated: user !== null, login, register, selectAccountType, refreshProfile, logout }),
     [user, isLoading, login, register, selectAccountType, refreshProfile, logout],
-  ) as AuthContextValue
+  )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

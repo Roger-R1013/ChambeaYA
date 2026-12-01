@@ -84,6 +84,12 @@ const rememberAwareStorage: SupportedStorage = {
 
 export const supabaseConfigError: string | null = detectConfigError()
 
+// Captured before auth-js removes the hash after restoring an email sign-up session.
+export const isSignupConfirmation = (() => {
+  const params = new URLSearchParams(window.location.hash.slice(1))
+  return params.has('access_token') && params.get('type') === 'signup'
+})()
+
 /**
  * Error code returned by Supabase in the email-confirmation redirect
  * (e.g. `otp_expired`). Read synchronously at startup, before auth-js

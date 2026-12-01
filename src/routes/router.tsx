@@ -11,27 +11,28 @@ import { LoginPage } from '@/pages/LoginPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { ProfilePage } from '@/pages/ProfilePage'
 import { RegisterPage } from '@/pages/RegisterPage'
-import { SplashPage } from '@/pages/SplashPage'
+import { PublicHomePage } from '@/pages/PublicHomePage'
 import { WelcomePage } from '@/pages/WelcomePage'
 import { WorkerDetailPage } from '@/pages/WorkerDetailPage'
 import { WorkerVerificationPage } from '@/pages/WorkerVerificationPage'
 import { GuestOnly, RequireAccountType, RequireAuth, RequireWorker } from './guards'
 
-/**
- * Route tree:
- *   /                         Splash (decides destination)
- *   Guest only   -> /welcome, /login, /register
- *   Auth         -> /onboarding/account-type
- *   Auth + type  -> /app/* (Home, Search, Activity, Profile, Edit profile, Worker detail)
- *   Worker only  -> /app/profile/professional, /app/profile/verification
- *   Admin only   -> /admin
- */
 export const router = createBrowserRouter([
   {
     element: <RootLayout />,
     hydrateFallbackElement: <LoadingState label="Cargando página..." />,
     children: [
-      { path: ROUTES.splash, element: <SplashPage /> },
+      {
+        element: <AppLayout />,
+        children: [
+          { path: ROUTES.publicHome, element: <PublicHomePage /> },
+          {
+            path: ROUTES.search,
+            lazy: { Component: async () => (await import('@/pages/SearchPage')).SearchPage },
+          },
+          { path: ROUTES.workerDetail, element: <WorkerDetailPage /> },
+        ],
+      },
       {
         element: <GuestOnly />,
         children: [
@@ -70,10 +71,6 @@ export const router = createBrowserRouter([
                 children: [
                   { index: true, element: <HomePage /> },
                   {
-                    path: ROUTES.search,
-                    lazy: { Component: async () => (await import('@/pages/SearchPage')).SearchPage },
-                  },
-                  {
                     path: ROUTES.activity,
                     lazy: { Component: async () => (await import('@/pages/ActivityPage')).ActivityPage },
                   },
@@ -101,7 +98,6 @@ export const router = createBrowserRouter([
                       { path: ROUTES.workerVerification, element: <WorkerVerificationPage /> },
                     ],
                   },
-                  { path: ROUTES.workerDetail, element: <WorkerDetailPage /> },
                   {
                     path: ROUTES.requestWorker,
                     lazy: { Component: async () => (await import('@/pages/RequestWorkerPage')).RequestWorkerPage },

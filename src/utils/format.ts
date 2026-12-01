@@ -21,8 +21,8 @@ export function formatRating(rating: number): string {
   return rating.toFixed(1)
 }
 
-export function formatReviews(count: number): string {
-  return `${count} ${count === 1 ? 'reseña' : 'reseñas'}`
+export function formatRatingsCount(count: number): string {
+  return `${count} ${count === 1 ? 'valoración' : 'valoraciones'}`
 }
 
 export function getFullName(person: { firstName: string; lastName: string }): string {

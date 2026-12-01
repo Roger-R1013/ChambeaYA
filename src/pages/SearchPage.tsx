@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { LocateFixed, MapPinOff } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Section } from '@/components/layout/Section'
@@ -11,7 +11,6 @@ import { LoadingState } from '@/components/ui/LoadingState'
 import { Select } from '@/components/ui/Select'
 import { DEFAULT_LOCATION } from '@/config/app'
 import { buildWorkerDetailPath } from '@/config/routes'
-import { useAuth } from '@/features/auth/hooks/useAuth'
 import { CategoryGrid } from '@/features/categories/components/CategoryGrid'
 import { useCategories } from '@/features/categories/hooks/useCategories'
 import { VectorMap, type VectorMarker } from '@/features/map/components/VectorMap'
@@ -38,10 +37,9 @@ const RADIUS_OPTIONS = Array.from(
 )
 
 export function SearchPage() {
-  const { user } = useAuth()
+  const { pathname, search, hash } = useLocation()
   const navigate = useNavigate()
-  const isClient = user?.accountType === 'client'
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   const categories = useCategories()
   const { state: geolocation, request: requestLocation } = useGeolocation()
   const [refreshKey, setRefreshKey] = useState(0)
@@ -61,14 +59,7 @@ export function SearchPage() {
   )
   const [selection, setSelection] = useState<{ id: string; filters: typeof filters } | null>(null)
 
-  const loadWorkers = useCallback(
-    async (signal: AbortSignal) => {
-      if (!isClient) return []
-      const workers = await workersService.search(filters, signal)
-      return workers.filter((worker) => worker.location !== null)
-    },
-    [isClient, filters],
-  )
+  const loadWorkers = useCallback((signal: AbortSignal) => workersService.search(filters, signal), [filters])
   const results = useAsyncData(loadWorkers, { delayMs: 250, refreshKey })
   const workers = results.data ?? []
   const selectedId = selection?.filters === filters ? selection.id : null
@@ -88,7 +79,8 @@ export function SearchPage() {
   const handleSelectWorker = useCallback((worker: NearbyWorker) => {
     setSelection({ id: worker.id, filters })
   }, [filters])
-  const handleViewProfile = (worker: NearbyWorker) => navigate(buildWorkerDetailPath(worker.id))
+  const handleViewProfile = (worker: NearbyWorker) =>
+    navigate(buildWorkerDetailPath(worker.id, pathname + search + hash))
 
   function updateFilters(changes: Partial<Record<'q' | 'category' | 'radius', string>>) {
     const next = new URLSearchParams(searchParams)
@@ -96,14 +88,16 @@ export function SearchPage() {
       if (value) next.set(key, value)
       else next.delete(key)
     }
-    if (next.toString() !== searchParams.toString()) setSearchParams(next, { preventScrollReset: true })
+    if (next.toString() !== searchParams.toString()) {
+      navigate({ pathname, search: next.toString(), hash }, { preventScrollReset: true })
+    }
   }
 
   const handleCategorySelect = (category: Category) => updateFilters({ category: category.id })
 
   return (
     <div className="container-app flex flex-col gap-7 pt-6 md:pt-8">
-      <PageHeader title="Buscar" description="Encuentra servicios y profesionales en tu zona." />
+      <PageHeader title="Buscar" description="Busca por nombre, oficio o servicio y consulta qué profesionales trabajan cerca de ti." />
 
       {/* key resets the input when the URL query changes */}
       <SearchBar
@@ -136,24 +130,21 @@ export function SearchPage() {
             : `Distancias aproximadas desde el centro de ${DEFAULT_LOCATION.label}.`
         }
         action={
-          isClient && (
-            <Button
-              variant="secondary"
-              size="sm"
-              leftIcon={LocateFixed}
-              className="shrink-0"
-              isLoading={geolocation.status === 'requesting'}
-              onClick={requestLocation}
-            >
-              Usar mi ubicación
-            </Button>
-          )
+          <Button
+            variant="secondary"
+            size="sm"
+            leftIcon={LocateFixed}
+            className="shrink-0"
+            isLoading={geolocation.status === 'requesting'}
+            onClick={requestLocation}
+          >
+            Usar mi ubicación
+          </Button>
         }
       >
         {geolocationMessage && <Alert tone="info">{geolocationMessage}</Alert>}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {isClient && (
-            <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <label htmlFor="search-radius" className="text-label text-ink">Radio de búsqueda</label>
             <Select
               id="search-radius"
@@ -164,8 +155,7 @@ export function SearchPage() {
                 <option key={radius} value={radius}>{radius} km</option>
               ))}
             </Select>
-            </div>
-          )}
+          </div>
           <VectorStyleControl value={mapStyle} onChange={setMapStyle} />
         </div>
         <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -178,7 +168,7 @@ export function SearchPage() {
 
           <div
             className="flex min-w-0 flex-col gap-3 lg:max-h-[28rem] lg:overflow-y-auto"
-            aria-busy={isClient && results.status === 'loading'}
+            aria-busy={results.status === 'loading'}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="min-w-0 break-words text-heading text-ink" aria-live="polite">
@@ -194,21 +184,18 @@ export function SearchPage() {
                 </button>
               )}
             </div>
-            {!isClient && <Alert tone="info">La búsqueda de profesionales está disponible para cuentas de cliente.</Alert>}
-            {isClient && (
-              <Button
-                variant="secondary"
-                size="sm"
-                className="self-start"
-                disabled={results.status === 'loading'}
-                onClick={() => setRefreshKey((current) => current + 1)}
-              >
-                Actualizar resultados
-              </Button>
-            )}
-            {isClient && results.status === 'loading' && <LoadingState label="Buscando profesionales..." />}
-            {isClient && results.status === 'error' && <Alert>{results.error.message}</Alert>}
-            {isClient && results.status === 'success' && workers.length === 0 && (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="self-start"
+              disabled={results.status === 'loading'}
+              onClick={() => setRefreshKey((current) => current + 1)}
+            >
+              Actualizar resultados
+            </Button>
+            {results.status === 'loading' && <LoadingState label="Buscando profesionales..." />}
+            {results.status === 'error' && <Alert>{results.error.message}</Alert>}
+            {results.status === 'success' && workers.length === 0 && (
               <Card padding="none">
                 <EmptyState
                   icon={MapPinOff}

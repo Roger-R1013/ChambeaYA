@@ -1,4 +1,4 @@
-import { ChevronRight, MapPin } from 'lucide-react'
+import { ChevronRight, MapPin, ShieldCheck } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/Card'
 import type { NearbyWorker } from '@/types/worker'
 import { formatDistance, formatMoney, getFullName } from '@/utils/format'
 import { AVAILABILITY_META } from '../availability'
+import { Rating } from './Rating'
 
 export interface WorkerCardProps {
   worker: NearbyWorker
@@ -17,6 +18,7 @@ export function WorkerCard({ worker, onViewProfile, onShowOnMap }: WorkerCardPro
   const fullName = getFullName(worker)
   const availability = AVAILABILITY_META[worker.availability]
   const titleId = `worker-${worker.id}-name`
+  const reputation = worker.reputation
 
   return (
     <Card as="article" interactive padding="none" aria-labelledby={titleId} className="flex flex-col">
@@ -33,6 +35,18 @@ export function WorkerCard({ worker, onViewProfile, onShowOnMap }: WorkerCardPro
             </Badge>
           </div>
           <p className="truncate text-label font-normal text-ink-muted">{worker.profession}</p>
+
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-muted">
+            {reputation ? (
+              <>
+                <span>{reputation.completedServices} {reputation.completedServices === 1 ? 'servicio realizado' : 'servicios realizados'}</span>
+                {reputation.averageRating === null
+                  ? <span>Sin valoraciones todavía</span>
+                  : <Rating value={reputation.averageRating} ratingCount={reputation.ratingCount} />}
+              </>
+            ) : <span>Reputación no disponible</span>}
+            {worker.isVerified && <Badge tone="success" icon={ShieldCheck}>Identidad verificada</Badge>}
+          </div>
 
           {(worker.experienceYears !== null || worker.distanceKm !== null || worker.zoneName) && (
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">

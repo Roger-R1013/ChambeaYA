@@ -71,7 +71,7 @@ function AvailabilityEditor({ userId, initialAvailability, initialLocation }: {
     ? 'Aún no has compartido una ubicación.'
     : availability === 'offline'
       ? 'Tu ubicación aproximada está guardada. Tu marcador se oculta mientras estés desconectado.'
-      : 'Tienes una ubicación aproximada compartida.'
+      : 'Tu ubicación aproximada puede aparecer en el mapa público cuando tu perfil está disponible para la búsqueda.'
 
   return (
     <div className="flex flex-col gap-4">
@@ -103,7 +103,7 @@ function AvailabilityEditor({ userId, initialAvailability, initialLocation }: {
 
       {editing && (
         <>
-          <p className="text-label text-ink-muted">Selecciona un punto en tu zona de trabajo. Se guardará una ubicación aproximada.</p>
+          <p className="text-label text-ink-muted">Selecciona un punto en tu zona de trabajo. El mapa público mostrará un punto aproximado.</p>
           <ServiceMap
             label="Seleccionar zona de trabajo"
             className="h-72"

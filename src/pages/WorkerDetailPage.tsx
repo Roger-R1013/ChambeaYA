@@ -1,6 +1,6 @@
-import { useCallback, useState } from 'react'
-import { Link, useParams } from 'react-router'
-import { Briefcase, MapPin, MapPinned, Timer, UserRoundX } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useLocation, useParams } from 'react-router'
+import { Briefcase, MapPin, MapPinned, ShieldCheck, Timer, UserRoundX } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Section } from '@/components/layout/Section'
 import { Alert } from '@/components/ui/Alert'
@@ -11,11 +11,13 @@ import { buttonStyles } from '@/components/ui/button.styles'
 import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { LoadingState } from '@/components/ui/LoadingState'
-import { buildRequestWorkerPath, ROUTES } from '@/config/routes'
+import { buildRequestWorkerPath, readCatalogReturn, ROUTES } from '@/config/routes'
 import { useAuth } from '@/features/auth/hooks/useAuth'
+import { withReturnPath } from '@/features/auth/utils/redirect'
 import { useCategories } from '@/features/categories/hooks/useCategories'
 import { PRICING_META } from '@/features/profile/pricing'
 import { AVAILABILITY_META } from '@/features/workers/availability'
+import { WorkerReviewsSection } from '@/features/workers/components/WorkerReviewsSection'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { workersService } from '@/services/workers.service'
 import type { WorkerDetail } from '@/types/worker'
@@ -80,19 +82,66 @@ function ProfessionalInformation({ worker }: { worker: WorkerDetail }) {
   )
 }
 
+function WorkerRequestAction({ worker, backTo }: { worker: WorkerDetail; backTo?: string }) {
+  const { user, isLoading } = useAuth()
+  const { hash } = useLocation()
+  const [showOptions, setShowOptions] = useState(false)
+
+  if (isLoading || !worker.categoryIds.length) return null
+  if (user?.accountType === 'worker') {
+    return hash === '#client-required' ? (
+      <div id="client-required" className="scroll-mt-24">
+        <Alert tone="info">Para solicitar un servicio necesitas una cuenta de cliente.</Alert>
+      </div>
+    ) : null
+  }
+  if (worker.availability !== 'available') {
+    return <Alert tone="info">Este profesional no recibe solicitudes nuevas en este momento.</Alert>
+  }
+
+  const requestPath = buildRequestWorkerPath(worker.id, backTo)
+  if (user) {
+    const path = user.accountType ? requestPath : withReturnPath(ROUTES.accountType, requestPath)
+    return <Link to={path} className={buttonStyles({ className: 'self-start' })}>Solicitar servicio</Link>
+  }
+
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <Button aria-expanded={showOptions} onClick={() => setShowOptions((visible) => !visible)}>Solicitar servicio</Button>
+      {showOptions && (
+        <Card className="flex flex-col gap-3">
+          <Alert tone="info">Para solicitar un servicio, inicia sesión o crea una cuenta de cliente.</Alert>
+          <div className="flex flex-wrap gap-2">
+            <Link to={withReturnPath(ROUTES.login, requestPath)} className={buttonStyles({ variant: 'outline' })}>Iniciar sesión</Link>
+            <Link to={withReturnPath(ROUTES.register, requestPath)} className={buttonStyles()}>Crear cuenta</Link>
+          </div>
+        </Card>
+      )}
+    </div>
+  )
+}
+
 export function WorkerDetailPage() {
   const { workerId = '' } = useParams()
   const { user } = useAuth()
+  const { search, hash } = useLocation()
+  const backTo = readCatalogReturn(search)
   const [refreshKey, setRefreshKey] = useState(0)
-  const loader = useCallback(() => workersService.getById(workerId, null), [workerId])
+  const loader = useCallback((signal: AbortSignal) => workersService.getById(workerId, null, signal), [workerId])
   const state = useAsyncData(loader, { refreshKey })
   const worker = state.data
+  const loadedWorkerId = worker?.id
+  useEffect(() => {
+    if (loadedWorkerId && (hash === '#worker-reviews' || hash === '#client-required')) {
+      document.getElementById(hash.slice(1))?.scrollIntoView()
+    }
+  }, [hash, loadedWorkerId])
   const pricing = worker?.pricingMode ? PRICING_META[worker.pricingMode] : null
   const price = worker?.pricingMode === 'quote' ? null : worker?.startingPrice
 
   return (
     <div className="container-app flex flex-col gap-6 pt-6 md:pt-8">
-      <PageHeader title="Perfil del profesional" backTo={ROUTES.home} />
+      <PageHeader title="Perfil del profesional" backTo={backTo ?? (user?.accountType ? ROUTES.home : ROUTES.publicHome)} />
 
       {state.status === 'loading' && <LoadingState label="Cargando perfil..." />}
 
@@ -127,6 +176,9 @@ export function WorkerDetailPage() {
                 <Badge tone={AVAILABILITY_META[worker.availability].tone} dot>
                   {AVAILABILITY_META[worker.availability].label}
                 </Badge>
+                {worker.isVerified
+                  ? <Badge tone="success" icon={ShieldCheck}>Identidad verificada</Badge>
+                  : <Badge tone="neutral">Identidad sin verificar</Badge>}
                 {worker.zoneName && (
                   <span className="inline-flex items-center gap-1 text-caption text-ink-muted">
                     <MapPin className="size-3.5 text-primary-600" strokeWidth={2} aria-hidden />
@@ -148,14 +200,9 @@ export function WorkerDetailPage() {
               </p>
             )}
           </Card>
-          {user?.accountType === 'client' && worker.categoryIds.length > 0 && (
-            worker.availability === 'available'
-              ? <Link to={buildRequestWorkerPath(worker.id)} className={buttonStyles({ className: 'self-start' })}>
-                  Solicitar servicio
-                </Link>
-              : <Alert tone="info">Este profesional no recibe solicitudes nuevas en este momento.</Alert>
-          )}
+          <WorkerRequestAction key={worker.id} worker={worker} backTo={backTo} />
           <ProfessionalInformation worker={worker} />
+          <WorkerReviewsSection key={worker.id} workerId={worker.id} />
         </>
       )}
     </div>

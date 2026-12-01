@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { ClipboardList } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/Alert'
@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/Input'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { Select } from '@/components/ui/Select'
 import { Textarea } from '@/components/ui/Textarea'
-import { buildServiceRequestPath, buildWorkerDetailPath } from '@/config/routes'
+import { buildServiceRequestPath, buildWorkerDetailPath, readCatalogReturn } from '@/config/routes'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { useCategories } from '@/features/categories/hooks/useCategories'
 import { localScheduleNow, parseRequestPrice } from '@/features/serviceRequests/presentation'
@@ -158,7 +158,7 @@ function RequestForm({ worker, categories }: { worker: WorkerDetail; categories:
 }
 
 function WorkerRequest({ workerId }: { workerId: string }) {
-  const load = useCallback(() => workersService.getById(workerId, null), [workerId])
+  const load = useCallback((signal: AbortSignal) => workersService.getById(workerId, null, signal), [workerId])
   const worker = useAsyncData(load)
   const categories = useCategories()
   if (worker.status === 'loading' || categories.status === 'loading') {
@@ -177,11 +177,12 @@ function WorkerRequest({ workerId }: { workerId: string }) {
 
 export function RequestWorkerPage() {
   const { workerId = '' } = useParams()
+  const { search } = useLocation()
   const { user } = useAuth()
   return (
     <div className="container-app pt-6 md:pt-8">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-        <PageHeader title="Solicitar servicio" backTo={buildWorkerDetailPath(workerId)} />
+        <PageHeader title="Solicitar servicio" backTo={buildWorkerDetailPath(workerId, readCatalogReturn(search))} />
         <Card padding="lg">
           {user?.accountType === 'client'
             ? <WorkerRequest key={`${user.id}:${workerId}`} workerId={workerId} />

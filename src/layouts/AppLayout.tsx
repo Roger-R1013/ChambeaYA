@@ -3,9 +3,8 @@ import { BottomNavigation } from '@/components/layout/BottomNavigation'
 import { Navbar } from '@/components/layout/Navbar'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 
-/** Authenticated shell: top bar on md+, bottom tabs on mobile. */
 export function AppLayout() {
-  const { user } = useAuth()
+  const { user, isLoading } = useAuth()
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -15,11 +14,11 @@ export function AppLayout() {
       >
         Saltar al contenido
       </a>
-      <Navbar user={user} />
+      <Navbar user={user} isLoading={isLoading} />
       <main id="main-content" className="flex-1 pb-safe-nav md:pb-12">
         <Outlet />
       </main>
-      <BottomNavigation />
+      <BottomNavigation hasAccount={Boolean(user?.accountType)} />
     </div>
   )
 }

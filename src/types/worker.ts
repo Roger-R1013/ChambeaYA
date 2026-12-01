@@ -1,5 +1,6 @@
 import type { GeoPoint } from './geo'
 import type { PricingMode } from './profile'
+import type { WorkerReputation } from './workerReview'
 
 /** Mirrors `public.availability_status`. */
 export type WorkerAvailability = 'available' | 'busy' | 'offline'
@@ -13,7 +14,7 @@ export interface Money {
 
 /**
  * Public data of a worker, as returned by the `search_workers` /
- * `get_public_worker` RPCs (migration 0007). Contains NO private data:
+ * `get_public_worker` RPCs. Contains NO private data:
  * no phone, email, documents, review notes or exact location.
  */
 export interface Worker {
@@ -32,6 +33,7 @@ export interface Worker {
   /** Reference ("desde") rate. Only with per_hour / per_job. */
   startingPrice: Money | null
   zoneName: string | null
+  reputation: WorkerReputation | null
 }
 
 /**

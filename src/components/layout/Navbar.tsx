@@ -1,55 +1,65 @@
-import { Link, NavLink } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { Avatar } from '@/components/ui/Avatar'
+import { buttonStyles } from '@/components/ui/button.styles'
 import { Logo } from '@/components/ui/Logo'
-import { MAIN_NAV_ITEMS } from '@/config/navigation'
+import { isNavItemActive, MAIN_NAV_ITEMS, PUBLIC_NAV_ITEMS } from '@/config/navigation'
 import { ROUTES } from '@/config/routes'
 import { cn } from '@/lib/cn'
 import type { User } from '@/types/user'
 import { getFullName } from '@/utils/format'
 
-/** Tablet/desktop top navigation bar. */
-export function Navbar({ user }: { user: User | null }) {
-  const nameForAvatar = user ? getFullName(user) : 'Usuario'
+export function Navbar({ user, isLoading }: { user: User | null; isLoading: boolean }) {
+  const location = useLocation()
+  const hasAccount = Boolean(user?.accountType)
+  const navItems = hasAccount ? MAIN_NAV_ITEMS : PUBLIC_NAV_ITEMS
 
   return (
-    <header className="sticky top-0 z-40 hidden border-b border-border/80 bg-white/90 backdrop-blur-md md:block">
-      <div className="container-app flex h-16 items-center justify-between gap-6">
-        <Link to={ROUTES.home} aria-label="ChambeaYA! - Inicio" className="rounded-md">
-          <Logo size="sm" />
+    <header className={cn('sticky top-0 z-40 border-b border-border/80 bg-white/90 backdrop-blur-md', hasAccount && 'hidden md:block')}>
+      <div className="container-app flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 md:flex-nowrap md:gap-x-2 lg:gap-x-6">
+        <Link to={hasAccount ? ROUTES.home : ROUTES.publicHome} aria-label="ChambeaYA! - Inicio" className="shrink-0 rounded-md">
+          <Logo size="sm" className="max-sm:[&>span]:hidden" />
         </Link>
 
-        <nav aria-label="Navegación principal">
+        <nav aria-label="Navegación principal" className="hidden md:block">
           <ul className="flex items-center gap-1">
-            {MAIN_NAV_ITEMS.map(({ label, to, icon: Icon, end }) => (
-              <li key={to}>
-                <NavLink
-                  to={to}
-                  end={end}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex h-10 items-center gap-2 rounded-md px-3.5 text-label transition-colors duration-200',
-                      isActive
-                        ? 'bg-primary-50 text-primary-700'
-                        : 'text-ink-muted hover:bg-surface hover:text-ink',
-                    )
-                  }
-                >
-                  <Icon className="size-[18px]" strokeWidth={2} aria-hidden />
-                  {label}
-                </NavLink>
-              </li>
-            ))}
+            {navItems.map((item) => {
+              const { label, to, icon: Icon } = item
+              const active = isNavItemActive(item, location, !hasAccount)
+              return (
+                <li key={to}>
+                  <Link
+                    to={to}
+                    aria-current={active ? (to.includes('#') ? 'location' : 'page') : undefined}
+                    className={cn(
+                      'flex h-10 items-center gap-1.5 rounded-md px-2 text-label transition-colors duration-200 lg:gap-2 lg:px-3.5',
+                      active ? 'bg-primary-50 text-primary-700' : 'text-ink-muted hover:bg-surface hover:text-ink',
+                    )}
+                  >
+                    <Icon className="size-[18px]" strokeWidth={2} aria-hidden />
+                    {label}
+                  </Link>
+                </li>
+              )
+            })}
           </ul>
         </nav>
 
-        <Link
-          to={ROUTES.profile}
-          className="flex items-center gap-2.5 rounded-full py-1 pr-1 pl-3 transition-colors hover:bg-surface"
-          aria-label="Ir a mi perfil"
-        >
-          <span className="hidden text-label text-ink lg:inline">{user?.firstName}</span>
-          <Avatar name={nameForAvatar} src={user?.avatarUrl} size="sm" />
-        </Link>
+        {hasAccount && user ? (
+          <Link to={ROUTES.profile} aria-label="Ir a mi perfil"
+            className="flex items-center gap-2.5 rounded-full py-1 pr-1 pl-3 transition-colors hover:bg-surface">
+            <span className="hidden text-label text-ink lg:inline">{user.firstName}</span>
+            <Avatar name={getFullName(user)} src={user.avatarUrl} size="sm" />
+          </Link>
+        ) : !isLoading && (
+          user ? (
+            <Link to={ROUTES.accountType} className={buttonStyles({ size: 'sm' })}>Completar cuenta</Link>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              <Link to={ROUTES.login} className={buttonStyles({ variant: 'outline', size: 'sm' })}>Iniciar sesión</Link>
+              <Link to={ROUTES.register} className={buttonStyles({ size: 'sm' })}>Crear cuenta</Link>
+            </div>
+          )
+        )}
       </div>
     </header>
   )

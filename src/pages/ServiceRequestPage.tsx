@@ -16,8 +16,9 @@ import { Textarea } from '@/components/ui/Textarea'
 import { buildServiceJourneyPath, ROUTES } from '@/config/routes'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import {
-  parseRequestPrice, REQUEST_STATUS, requestMoney, requestSchedule, requestTimestamp,
+  COMPLETED_REQUEST, parseRequestPrice, REQUEST_STATUS, requestMoney, requestSchedule, requestTimestamp,
 } from '@/features/serviceRequests/presentation'
+import { ServiceCompletion } from '@/features/serviceRequests/ServiceCompletion'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { serviceRequests } from '@/services/serviceRequests.service'
 import type { RequestAction, ServiceOffer, ServiceRequestDetail } from '@/types/serviceRequest'
@@ -130,12 +131,14 @@ const SAVED_MESSAGE: Record<RequestAction, string> = {
   cancel: 'Solicitud cancelada.',
 }
 
-function RequestContent({ request, userId, onSaved }: {
+function RequestContent({ request, userId, onSaved, onCompleted, onReviewed }: {
   request: ServiceRequestDetail
   userId: string
   onSaved: (action: RequestAction) => void
+  onCompleted: () => void
+  onReviewed: () => void
 }) {
-  const status = REQUEST_STATUS[request.status]
+  const status = request.completed_at ? COMPLETED_REQUEST : REQUEST_STATUS[request.status]
   const offer = request.offers.find((item) => item.id === request.current_offer_id)
   const open = request.status === 'pending' || request.status === 'negotiating'
   const isWorker = userId === request.worker_id
@@ -153,7 +156,7 @@ function RequestContent({ request, userId, onSaved }: {
           <div className="flex flex-wrap gap-2">
             <Badge tone={status.tone} dot>{status.label}</Badge>
             {request.journey_status === 'cancelled' && <Badge tone="accent">Servicio cancelado</Badge>}
-            {request.journey_status === 'arrived' && <Badge tone="success">Profesional en destino</Badge>}
+            {request.journey_status === 'arrived' && !request.completed_at && <Badge tone="success">Profesional en destino</Badge>}
           </div>
         </div>
         <p className="wrap-break-word text-body whitespace-pre-wrap text-ink-muted">{request.description}</p>
@@ -168,6 +171,7 @@ function RequestContent({ request, userId, onSaved }: {
           </div>
         )}
       </Card>
+      {request.client_id === userId && <ServiceCompletion request={request} onCompleted={onCompleted} onReviewed={onReviewed} />}
       <Card padding="lg">
         <Section id="service-request-location" title="Ubicación del servicio">
           {request.location ? (
@@ -224,6 +228,12 @@ function RequestDetail({ id, userId, justCreated }: { id: string; userId: string
   const [feedback, setFeedback] = useState(justCreated ? 'Solicitud registrada.' : '')
   const load = useCallback((signal: AbortSignal) => serviceRequests.get(id, signal), [id])
   const state = useAsyncData(load, { refreshKey })
+
+  function showSaved(message: string) {
+    setFeedback(message)
+    setRefreshKey((key) => key + 1)
+  }
+
   return (
     <div className="container-app pt-6 md:pt-8">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
@@ -239,10 +249,10 @@ function RequestDetail({ id, userId, justCreated }: { id: string; userId: string
           <Card padding="none"><EmptyState icon={ClipboardList} title="Solicitud no disponible"
             description="Solo las partes de la solicitud pueden abrir este detalle." /></Card>
         )}
-        {state.data && <RequestContent request={state.data} userId={userId} onSaved={(action) => {
-          setFeedback(SAVED_MESSAGE[action])
-          setRefreshKey((key) => key + 1)
-        }} />}
+        {state.data && <RequestContent request={state.data} userId={userId}
+          onSaved={(action) => showSaved(SAVED_MESSAGE[action])}
+          onCompleted={() => showSaved('Servicio finalizado. Ya puedes valorar al profesional.')}
+          onReviewed={() => showSaved('Valoración publicada.')} />}
       </div>
     </div>
   )

@@ -10,6 +10,8 @@ export const REQUEST_STATUS = {
   cancelled: { label: 'Cancelada', tone: 'neutral' },
 } satisfies Record<ServiceRequestStatus, { label: string; tone: BadgeTone }>
 
+export const COMPLETED_REQUEST = { label: 'Servicio finalizado', tone: 'success' } as const
+
 const BOLIVIA = 'America/La_Paz'
 const DAY = new Intl.DateTimeFormat('es-BO', { dateStyle: 'medium', timeZone: BOLIVIA })
 const TIMESTAMP = new Intl.DateTimeFormat('es-BO', { dateStyle: 'medium', timeStyle: 'short', timeZone: BOLIVIA })

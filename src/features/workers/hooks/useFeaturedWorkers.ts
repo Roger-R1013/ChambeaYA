@@ -9,6 +9,6 @@ import { workersService } from '@/services/workers.service'
  */
 export function useFeaturedWorkers() {
   const origin = DEFAULT_LOCATION.point
-  const loader = useCallback(() => workersService.getFeatured(origin), [origin])
+  const loader = useCallback((signal: AbortSignal) => workersService.getFeatured(origin, signal), [origin])
   return useAsyncData(loader)
 }

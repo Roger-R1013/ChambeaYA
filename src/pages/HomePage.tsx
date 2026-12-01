@@ -1,6 +1,8 @@
-import { useNavigate } from 'react-router'
-import { ArrowRight } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router'
+import { ArrowRight, ClipboardCheck, Search, Star } from 'lucide-react'
 import { Section } from '@/components/layout/Section'
+import { Alert } from '@/components/ui/Alert'
+import { Card } from '@/components/ui/Card'
 import { CategoryGrid } from '@/features/categories/components/CategoryGrid'
 import { useCategories } from '@/features/categories/hooks/useCategories'
 import { useAuth } from '@/features/auth/hooks/useAuth'
@@ -10,17 +12,22 @@ import { buildWorkerDetailPath, ROUTES } from '@/config/routes'
 import type { Category } from '@/types/category'
 import type { NearbyWorker } from '@/types/worker'
 
+const STEPS = [
+  { icon: Search, title: 'Encuentra un profesional', detail: 'Busca por oficio o compara profesionales en el mapa.' },
+  { icon: ClipboardCheck, title: 'Acuerda el servicio', detail: 'Con una cuenta de cliente puedes enviar una solicitud y acordar el precio.' },
+  { icon: Star, title: 'Comparte tu experiencia', detail: 'Cuando termine el trabajo, puedes dejar una valoración.' },
+]
+
 export function HomePage() {
   const { user } = useAuth()
+  const { pathname } = useLocation()
   const navigate = useNavigate()
   const categories = useCategories()
-
-  if (!user) return null
 
   const handleCategorySelect = (category: Category) =>
     navigate(`${ROUTES.search}?category=${encodeURIComponent(category.id)}`)
 
-  const handleViewProfile = (worker: NearbyWorker) => navigate(buildWorkerDetailPath(worker.id))
+  const handleViewProfile = (worker: NearbyWorker) => navigate(buildWorkerDetailPath(worker.id, pathname))
 
   return (
     <div className="md:container-app">
@@ -42,12 +49,27 @@ export function HomePage() {
             </button>
           }
         >
-          <CategoryGrid
+          {categories.status === 'error' ? <Alert>{categories.error.message}</Alert> : <CategoryGrid
             categories={categories.data}
             isLoading={categories.status === 'loading'}
             onSelect={handleCategorySelect}
-          />
+          />}
         </Section>
+        {pathname === ROUTES.publicHome && (
+          <Section id="how-it-works" title="Cómo funciona ChambeaYA!">
+            <ol className="grid gap-3 sm:grid-cols-3">
+              {STEPS.map(({ icon: Icon, title, detail }) => (
+                <li key={title}>
+                  <Card className="h-full">
+                    <Icon className="mb-2 size-5 text-primary-600" aria-hidden />
+                    <h3 className="text-heading text-ink">{title}</h3>
+                    <p className="mt-1 text-label text-ink-muted">{detail}</p>
+                  </Card>
+                </li>
+              ))}
+            </ol>
+          </Section>
+        )}
 
         <Section
           id="featured-workers"

@@ -14,7 +14,7 @@ export function NotFoundPage() {
         title="Página no encontrada"
         description="La dirección que buscas no existe o fue movida."
         action={
-          <Link to={ROUTES.splash} className={buttonStyles()}>
+          <Link to={ROUTES.publicHome} className={buttonStyles()}>
             Volver al inicio
           </Link>
         }

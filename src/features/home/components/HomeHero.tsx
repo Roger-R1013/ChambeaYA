@@ -9,8 +9,10 @@ const SUBTITLE_BY_TYPE = {
   worker: 'Conoce a los profesionales que trabajan en tu zona.',
 } as const
 
-export function HomeHero({ user }: { user: User }) {
-  const subtitle = SUBTITLE_BY_TYPE[user.accountType ?? 'client']
+export function HomeHero({ user }: { user: User | null }) {
+  const subtitle = user
+    ? SUBTITLE_BY_TYPE[user.accountType ?? 'client']
+    : 'Explora oficios y encuentra profesionales disponibles para servicios a domicilio.'
 
   return (
     <section
@@ -30,7 +32,7 @@ export function HomeHero({ user }: { user: User }) {
           {DEFAULT_LOCATION.label}
         </p>
         <h1 id="home-greeting" className="mt-4 text-title md:text-display">
-          {getTimeGreeting()}, {user.firstName}
+          {user ? `${getTimeGreeting()}, ${user.firstName}` : 'Servicios a domicilio cerca de ti'}
         </h1>
         <p className="mt-1 text-body text-white/85">{subtitle}</p>
         <SearchBar id="home-search" className="mt-5" />

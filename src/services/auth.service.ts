@@ -2,6 +2,7 @@ import type { AuthChangeEvent, Session, User as SupabaseUser } from '@supabase/s
 import { STORAGE_KEYS } from '@/config/app'
 import { ROUTES } from '@/config/routes'
 import { toAuthError, toDataError } from '@/features/auth/utils/authErrors'
+import { safeSignupReturnPath } from '@/features/auth/utils/redirect'
 import { requireSupabase, setSessionPersistence, supabase } from '@/lib/supabase'
 import type { AccountType, LoginCredentials, RegisterPayload, User } from '@/types/user'
 
@@ -53,7 +54,7 @@ function normalizePhone(phone: string): string {
 
 /** Where the confirmation email link sends the user back (must be allow-listed in Supabase). */
 function emailRedirectUrl(): string {
-  return `${window.location.origin}${ROUTES.splash}`
+  return window.location.origin + ROUTES.publicHome
 }
 
 function mapProfile(row: ProfileRow, authUser: SupabaseUser): User {
@@ -66,6 +67,7 @@ function mapProfile(row: ProfileRow, authUser: SupabaseUser): User {
     phone: row.phone ?? '',
     accountType: row.account_type,
     avatarUrl: row.avatar_url ?? undefined,
+    signupReturnPath: safeSignupReturnPath(authUser.user_metadata.chambeaya_signup_return),
     createdAt: row.created_at,
   }
 }
@@ -121,7 +123,7 @@ const supabaseAuthService: AuthService = {
     }
   },
 
-  async register({ firstName, lastName, email, phone, password, accountType }) {
+  async register({ firstName, lastName, email, phone, password, accountType, returnPath }) {
     const client = requireSupabase()
     setSessionPersistence(true)
     try {
@@ -136,6 +138,7 @@ const supabaseAuthService: AuthService = {
             last_name: lastName.trim(),
             phone: normalizePhone(phone),
             account_type: accountType,
+            chambeaya_signup_return: safeSignupReturnPath(returnPath),
           },
         },
       })

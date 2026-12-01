@@ -10,17 +10,14 @@ import { PasswordInput } from '@/components/ui/PasswordInput'
 import { ROUTES } from '@/config/routes'
 import { useForm } from '@/hooks/useForm'
 import { useAuth } from '../hooks/useAuth'
-import { resolvePostAuthPath } from '../utils/redirect'
+import { readReturnPath, resolvePostAuthPath, withReturnPath } from '../utils/redirect'
 import { LOGIN_INITIAL_VALUES, validateLogin, type LoginFormValues } from '../validation'
-
-interface LocationState {
-  from?: string
-}
 
 export function LoginForm() {
   const { login } = useAuth()
   const navigate = useNavigate()
-  const location = useLocation()
+  const { search } = useLocation()
+  const from = readReturnPath(search)
   const [showRecoveryNotice, setShowRecoveryNotice] = useState(false)
 
   const form = useForm<LoginFormValues>({
@@ -28,7 +25,6 @@ export function LoginForm() {
     validate: validateLogin,
     onSubmit: async (values) => {
       const user = await login(values)
-      const from = (location.state as LocationState | null)?.from
       navigate(resolvePostAuthPath(user, from), { replace: true })
     },
   })
@@ -99,7 +95,7 @@ export function LoginForm() {
 
       <p className="text-center text-label font-normal text-ink-muted">
         ¿No tienes una cuenta?{' '}
-        <Link to={ROUTES.register} className="font-semibold text-primary-700 hover:text-primary-800 hover:underline">
+        <Link to={withReturnPath(ROUTES.register, from)} className="font-semibold text-primary-700 hover:text-primary-800 hover:underline">
           Crear una cuenta
         </Link>
       </p>

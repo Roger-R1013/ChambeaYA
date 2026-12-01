@@ -3,7 +3,6 @@ import type { GeoPoint } from '@/types/geo'
 export const APP_CONFIG = {
   name: 'ChambeaYA!',
   tagline: 'Servicios cerca de ti',
-  splashDurationMs: 1800,
   /** Simulated network latency for mock services. */
   mockLatencyMs: 600,
 } as const

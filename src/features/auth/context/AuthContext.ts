@@ -1,12 +1,12 @@
 import { createContext } from 'react'
-import type { AccountType, LoginCredentials, RegisterPayload, User } from '@/types/user'
+import type { AccountType, LoginCredentials, RegisterPayload, RegisterResult, User } from '@/types/user'
 
 export interface AuthContextValue {
   user: User | null
   isLoading: boolean
   isAuthenticated: boolean
   login: (credentials: LoginCredentials) => Promise<User>
-  register: (payload: RegisterPayload) => Promise<User>
+  register: (payload: RegisterPayload) => Promise<RegisterResult>
   selectAccountType: (accountType: AccountType) => Promise<User>
   /** Reloads `profiles` for the current session (e.g. after editing personal data). */
   refreshProfile: () => Promise<User | null>

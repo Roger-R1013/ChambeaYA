@@ -13,7 +13,7 @@ export interface SectionProps {
 export function Section({ id, title, description, action, className, children }: SectionProps) {
   const titleId = `${id}-title`
   return (
-    <section aria-labelledby={titleId} className={cn('flex flex-col gap-4', className)}>
+    <section id={id} aria-labelledby={titleId} className={cn('flex scroll-mt-24 flex-col gap-4', className)}>
       <div className="flex items-end justify-between gap-4">
         <div>
           <h2 id={titleId} className="text-heading text-ink md:text-[1.25rem]">
