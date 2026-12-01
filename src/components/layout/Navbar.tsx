@@ -2,7 +2,7 @@ import { Link, useLocation } from 'react-router'
 import { Avatar } from '@/components/ui/Avatar'
 import { buttonStyles } from '@/components/ui/button.styles'
 import { Logo } from '@/components/ui/Logo'
-import { isNavItemActive, MAIN_NAV_ITEMS, PUBLIC_NAV_ITEMS } from '@/config/navigation'
+import { getNavItems, isNavItemActive } from '@/config/navigation'
 import { ROUTES } from '@/config/routes'
 import { cn } from '@/lib/cn'
 import type { User } from '@/types/user'
@@ -13,7 +13,7 @@ const RESPONSIVE_AUTH_BUTTON = 'max-lg:min-h-11 max-lg:min-w-11 max-sm:px-1.5 ma
 export function Navbar({ user, isLoading }: { user: User | null; isLoading: boolean }) {
   const location = useLocation()
   const hasAccount = Boolean(user?.accountType)
-  const navItems = hasAccount ? MAIN_NAV_ITEMS : PUBLIC_NAV_ITEMS
+  const navItems = getNavItems(user?.accountType)
 
   return (
     <header className={cn('sticky top-0 z-40 border-b border-navy-muted bg-navy backdrop-blur-md', hasAccount && 'hidden md:block')}>
@@ -30,12 +30,12 @@ export function Navbar({ user, isLoading }: { user: User | null; isLoading: bool
           <ul className="flex items-center gap-1">
             {navItems.map((item) => {
               const { label, to, icon: Icon } = item
-              const active = isNavItemActive(item, location, !hasAccount)
+              const active = isNavItemActive(item, location)
               return (
                 <li key={to}>
                   <Link
                     to={to}
-                    aria-current={active ? (to.includes('#') ? 'location' : 'page') : undefined}
+                    aria-current={active ? 'page' : undefined}
                     className={cn(
                       'flex h-10 items-center gap-1.5 rounded-md px-2 text-label transition-colors duration-200 md:max-lg:gap-1 md:max-lg:px-1.5 lg:gap-2 lg:px-3.5',
                       active ? 'bg-navy-muted text-primary-200' : 'text-white/85 hover:bg-navy-muted hover:text-white',

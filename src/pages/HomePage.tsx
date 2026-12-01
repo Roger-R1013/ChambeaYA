@@ -1,15 +1,12 @@
 import { useLocation, useNavigate } from 'react-router'
-import { ArrowRight, ClipboardCheck, Search, Star } from 'lucide-react'
+import { ClipboardCheck, Search, Star } from 'lucide-react'
 import { Section } from '@/components/layout/Section'
-import { Alert } from '@/components/ui/Alert'
 import { Card } from '@/components/ui/Card'
-import { CategoryGrid } from '@/features/categories/components/CategoryGrid'
-import { useCategories } from '@/features/categories/hooks/useCategories'
 import { useAuth } from '@/features/auth/hooks/useAuth'
+import { ServiceCategories } from '@/features/categories/components/ServiceCategories'
 import { HomeHero } from '@/features/home/components/HomeHero'
 import { FeaturedWorkers } from '@/features/workers/components/FeaturedWorkers'
 import { buildWorkerDetailPath, ROUTES } from '@/config/routes'
-import type { Category } from '@/types/category'
 import type { NearbyWorker } from '@/types/worker'
 
 const STEPS = [
@@ -22,11 +19,6 @@ export function HomePage() {
   const { user } = useAuth()
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const categories = useCategories()
-
-  const handleCategorySelect = (category: Category) =>
-    navigate(`${ROUTES.search}?category=${encodeURIComponent(category.id)}`)
-
   const handleViewProfile = (worker: NearbyWorker) => navigate(buildWorkerDetailPath(worker.id, pathname))
 
   return (
@@ -34,27 +26,7 @@ export function HomePage() {
       <HomeHero user={user} />
 
       <div className="container-app mt-7 flex flex-col gap-9 md:mt-9 md:px-0 md:gap-11">
-        <Section
-          id="nearby-services"
-          title="Servicios cerca de ti"
-          description="Elige una categoría para encontrar al profesional adecuado."
-          action={
-            <button
-              type="button"
-              onClick={() => navigate(ROUTES.search)}
-              className="hidden shrink-0 items-center gap-1 rounded-sm text-label text-primary-800 hover:text-navy sm:inline-flex"
-            >
-              Ver todo
-              <ArrowRight className="size-4" strokeWidth={2} aria-hidden />
-            </button>
-          }
-        >
-          {categories.status === 'error' ? <Alert>{categories.error.message}</Alert> : <CategoryGrid
-            categories={categories.data}
-            isLoading={categories.status === 'loading'}
-            onSelect={handleCategorySelect}
-          />}
-        </Section>
+        <ServiceCategories />
         {pathname === ROUTES.publicHome && (
           <Section id="how-it-works" title="Cómo funciona ChambeaYA!">
             <ol className="grid gap-3 sm:grid-cols-3">

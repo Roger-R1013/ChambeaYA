@@ -12,6 +12,7 @@ import { NotFoundPage } from '@/pages/NotFoundPage'
 import { ProfilePage } from '@/pages/ProfilePage'
 import { RegisterPage } from '@/pages/RegisterPage'
 import { PublicHomePage } from '@/pages/PublicHomePage'
+import { ServicesPage } from '@/pages/ServicesPage'
 import { WelcomePage } from '@/pages/WelcomePage'
 import { WorkerDetailPage } from '@/pages/WorkerDetailPage'
 import { WorkerVerificationPage } from '@/pages/WorkerVerificationPage'
@@ -26,6 +27,7 @@ export const router = createBrowserRouter([
         element: <AppLayout />,
         children: [
           { path: ROUTES.publicHome, element: <PublicHomePage /> },
+          { path: ROUTES.services, element: <ServicesPage /> },
           {
             path: ROUTES.search,
             lazy: { Component: async () => (await import('@/pages/SearchPage')).SearchPage },

@@ -1,25 +1,26 @@
 import { Link, useLocation } from 'react-router'
-import { isNavItemActive, MAIN_NAV_ITEMS, PUBLIC_NAV_ITEMS } from '@/config/navigation'
+import { getNavItems, isNavItemActive } from '@/config/navigation'
 import { cn } from '@/lib/cn'
+import type { AccountType } from '@/types/user'
 
 /** Mobile-only bottom tab bar. */
-export function BottomNavigation({ hasAccount }: { hasAccount: boolean }) {
+export function BottomNavigation({ accountType }: { accountType?: AccountType | null }) {
   const location = useLocation()
-  const items = hasAccount ? MAIN_NAV_ITEMS : PUBLIC_NAV_ITEMS
+  const items = getNavItems(accountType)
   return (
     <nav
       aria-label="Navegación principal"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-navy-muted bg-navy pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
     >
-      <ul className="mx-auto grid max-w-md grid-cols-4">
+      <ul className="mx-auto grid max-w-md" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
         {items.map((item) => {
           const { label, to, icon: Icon } = item
-          const active = isNavItemActive(item, location, !hasAccount)
+          const active = isNavItemActive(item, location)
           return (
             <li key={to}>
               <Link
                 to={to}
-                aria-current={active ? (to.includes('#') ? 'location' : 'page') : undefined}
+                aria-current={active ? 'page' : undefined}
                 className={cn(
                   'relative flex h-16 flex-col items-center justify-center gap-1 text-micro transition-colors duration-200 focus-visible:outline-offset-[-4px]',
                   active ? 'text-primary-200' : 'text-white/85 hover:text-white',

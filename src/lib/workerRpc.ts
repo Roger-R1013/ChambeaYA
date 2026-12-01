@@ -22,7 +22,14 @@ export type PublicWorkerRow = {
   distance_km: number | null
 }
 
-// RPC contracts from migrations 0013 and 0014.
+export type WorkerDirectoryRow = PublicWorkerRow & {
+  completed_services: number
+  rating_count: number
+  average_rating: number | null
+  positive_percent: number | null
+}
+
+// RPC contracts from migrations 0013 through 0015.
 type WorkerRpcDatabase = {
   public: {
     Tables: Record<never, never>
@@ -39,6 +46,18 @@ type WorkerRpcDatabase = {
           p_include_busy?: boolean
         }
         Returns: PublicWorkerRow[]
+      }
+      browse_worker_directory: {
+        Args: {
+          p_query: string | null
+          p_category_id: string | null
+          p_lat: number | null
+          p_lng: number | null
+          p_radius_km: number
+          p_city_only: boolean
+          p_offset: number
+        }
+        Returns: { workers: WorkerDirectoryRow[]; category_counts: Record<string, number> | null; total: number }[]
       }
       get_public_worker: {
         Args: { p_worker_id: string; p_lat?: number | null; p_lng?: number | null }

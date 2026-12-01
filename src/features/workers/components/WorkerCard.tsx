@@ -1,8 +1,10 @@
+import { useId } from 'react'
 import { ChevronRight, MapPin, ShieldCheck } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
+import { cn } from '@/lib/cn'
 import type { NearbyWorker } from '@/types/worker'
 import { formatDistance, formatMoney, getFullName } from '@/utils/format'
 import { AVAILABILITY_META } from '../availability'
@@ -12,29 +14,30 @@ export interface WorkerCardProps {
   worker: NearbyWorker
   onViewProfile: (worker: NearbyWorker) => void
   onShowOnMap?: (worker: NearbyWorker) => void
+  compact?: boolean
 }
 
-export function WorkerCard({ worker, onViewProfile, onShowOnMap }: WorkerCardProps) {
+export function WorkerCard({ worker, onViewProfile, onShowOnMap, compact = false }: WorkerCardProps) {
   const fullName = getFullName(worker)
   const availability = AVAILABILITY_META[worker.availability]
-  const titleId = `worker-${worker.id}-name`
+  const titleId = useId()
   const reputation = worker.reputation
 
   return (
     <Card as="article" interactive padding="none" aria-labelledby={titleId} className="flex flex-col">
-      <div className="flex gap-3.5 p-4">
-        <Avatar name={fullName} src={worker.avatarUrl} size="lg" status={availability.avatarStatus} />
+      <div className={cn('flex gap-3.5 p-4', compact && 'gap-2.5 p-3')}>
+        <Avatar name={fullName} src={worker.avatarUrl} size={compact ? 'md' : 'lg'} status={availability.avatarStatus} />
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="flex items-start justify-between gap-2">
-            <h3 id={titleId} className="truncate text-body font-semibold text-ink">
+          <div className={cn('flex items-start justify-between gap-2', compact && 'flex-wrap justify-start gap-x-2 gap-y-0.5')}>
+            <h3 id={titleId} className={cn('truncate text-body font-semibold text-ink', compact && 'wrap-anywhere whitespace-normal')}>
               {fullName}
             </h3>
             <Badge tone={availability.tone} dot className="shrink-0">
               {availability.label}
             </Badge>
           </div>
-          <p className="truncate text-label font-normal text-ink-muted">{worker.profession}</p>
+          <p className={cn('truncate text-label font-normal text-ink-muted', compact && 'wrap-anywhere whitespace-normal')}>{worker.profession}</p>
 
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-muted">
             {reputation ? (
@@ -43,6 +46,7 @@ export function WorkerCard({ worker, onViewProfile, onShowOnMap }: WorkerCardPro
                 {reputation.averageRating === null
                   ? <span>Sin valoraciones todavía</span>
                   : <Rating value={reputation.averageRating} ratingCount={reputation.ratingCount} />}
+                {compact && reputation.positivePercent !== null && <span>{reputation.positivePercent} % positivas</span>}
               </>
             ) : <span>Reputación no disponible</span>}
             {worker.isVerified && <Badge tone="success" icon={ShieldCheck}>Identidad verificada</Badge>}
@@ -71,7 +75,7 @@ export function WorkerCard({ worker, onViewProfile, onShowOnMap }: WorkerCardPro
         </div>
       </div>
 
-      <div className="mt-auto flex items-center justify-between gap-3 border-t border-border/70 px-4 py-3">
+      <div className={cn('mt-auto flex items-center justify-between gap-3 border-t border-border/70 px-4 py-3', compact && 'flex-wrap gap-1 px-3 py-2')}>
         {worker.startingPrice && (
           <p className="flex flex-col">
             <span className="text-micro font-medium tracking-wide text-ink-subtle uppercase">Desde</span>
@@ -79,14 +83,15 @@ export function WorkerCard({ worker, onViewProfile, onShowOnMap }: WorkerCardPro
           </p>
         )}
         <div className="ml-auto flex flex-wrap justify-end gap-2">
-          {onShowOnMap && worker.location && (
-            <Button variant="secondary" size="sm" onClick={() => onShowOnMap(worker)} aria-label={`Ver a ${fullName} en el mapa`}>
+          {onShowOnMap && (
+            <Button variant="secondary" size="sm" className={compact ? 'min-h-11 px-2.5' : undefined} onClick={() => onShowOnMap(worker)} aria-label={`Ver a ${fullName} en el mapa`}>
               Ver en el mapa
             </Button>
           )}
           <Button
             variant="secondary"
             size="sm"
+            className={compact ? 'min-h-11 px-2.5' : undefined}
             rightIcon={ChevronRight}
             onClick={() => onViewProfile(worker)}
             aria-label={`Ver perfil de ${fullName}`}

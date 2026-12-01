@@ -1,5 +1,6 @@
 export const ROUTES = {
   publicHome: '/',
+  services: '/servicios',
   welcome: '/welcome',
   login: '/login',
   register: '/register',
@@ -34,7 +35,7 @@ function workerPath(template: string, workerId: string, backTo?: string): string
 
 export function readCatalogReturn(search: string): string | undefined {
   const back = new URLSearchParams(search).get('back')
-  if (back === ROUTES.publicHome || back === ROUTES.home) return back
+  if (back === ROUTES.publicHome || back === ROUTES.home || back === ROUTES.services) return back
   if (back && (back === ROUTES.search || back.startsWith(`${ROUTES.search}?`) || back.startsWith(`${ROUTES.search}#`))) {
     return back
   }

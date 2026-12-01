@@ -42,6 +42,9 @@ interface VectorMapProps {
   focus?: { point: GeoPoint; zoom?: number }
   fitPair?: readonly [GeoPoint, GeoPoint]
   reveal?: GeoPoint
+  centerReveal?: boolean
+  noticeClassName?: string
+  controlsBeforeMap?: boolean
   onSelect?: (id: string) => void
   onCenterChange?: (point: GeoPoint) => void
   onMovingChange?: (moving: boolean) => void
@@ -139,7 +142,8 @@ function renderMarker(element: HTMLElement, item: VectorMarker) {
 
 export function VectorMap({
   label, className, center = DEFAULT_LOCATION.point, zoom = 13, style, markers = NO_MARKERS,
-  route, focus, fitPair, reveal, onSelect, onCenterChange, onMovingChange, onReady, children,
+  route, focus, fitPair, reveal, centerReveal, noticeClassName, controlsBeforeMap,
+  onSelect, onCenterChange, onMovingChange, onReady, children,
 }: VectorMapProps) {
   const container = useRef<HTMLDivElement>(null)
   const mapInstance = useRef<LibreMap | null>(null)
@@ -247,10 +251,10 @@ export function VectorMap({
   }, [map, fitPair])
 
   useEffect(() => {
-    if (map && reveal && !map.getBounds().contains(toLngLat(reveal))) {
+    if (map && reveal && (centerReveal || !map.getBounds().contains(toLngLat(reveal)))) {
       map.easeTo({ center: toLngLat(reveal), duration: 350 })
     }
-  }, [map, reveal])
+  }, [map, reveal, centerReveal])
 
   useEffect(() => {
     if (!map) return
@@ -319,8 +323,9 @@ export function VectorMap({
   return (
     <div role="region" aria-label={label}
       className={cn('relative isolate overflow-hidden rounded-lg border border-border/70 bg-surface-muted', className)}>
+      {controlsBeforeMap && children}
       {/* MapLibre supplies position: relative on its own container. */}
-      <div className="absolute inset-0">
+      <div className={cn('absolute inset-0', controlsBeforeMap && 'z-0')}>
         <div ref={container} className="size-full" />
       </div>
       {status === 'loading' && (
@@ -331,11 +336,11 @@ export function VectorMap({
         </div>
       )}
       {status !== 'loading' && status !== 'ready' && (
-        <p role="status" className="pointer-events-none absolute top-3 right-14 left-3 rounded-md bg-white p-3 text-caption text-ink-muted shadow-sm">
+        <p role="status" className={cn('pointer-events-none absolute top-3 right-14 left-3 rounded-md bg-white p-3 text-caption text-ink-muted shadow-sm', noticeClassName)}>
           {MAP_NOTICES[status]}
         </p>
       )}
-      {children}
+      {!controlsBeforeMap && children}
     </div>
   )
 }

@@ -7,7 +7,7 @@ import type { WorkerReputation } from '@/types/workerReview'
 
 /* --------------------------------------------------------------------------
    Public worker directory. The frontend never reads worker tables
-   directly: two SECURITY DEFINER RPCs return a fixed set of public columns
+   directly: SECURITY DEFINER RPCs return a fixed set of public columns
    and an APPROXIMATE location computed in the database.
    -------------------------------------------------------------------------- */
 
@@ -16,6 +16,17 @@ export const SEARCH_DEFAULT_RADIUS_KM = 15
 export const SEARCH_MIN_RADIUS_KM = 1
 export const SEARCH_MAX_RADIUS_KM = 50
 export const WORKER_SEARCH_QUERY_MAX_LENGTH = 60
+
+export interface WorkerDirectoryPage {
+  workers: NearbyWorker[]
+  counts: Record<string, number> | null
+  total: number
+}
+
+type DirectoryFilters = Pick<WorkerSearchParams, 'query' | 'categoryId'> & (
+  | { scope: 'zone'; origin: GeoPoint; radiusKm: number }
+  | { scope: 'city' }
+)
 
 function toWorker(row: PublicWorkerRow, reputation: WorkerReputation | null): Worker {
   const rate = row.base_rate_bob === null ? null : Number(row.base_rate_bob)
@@ -49,6 +60,7 @@ function toNearbyWorker(row: PublicWorkerRow, reputation: WorkerReputation | nul
 
 export interface WorkersService {
   search(params: WorkerSearchParams, signal?: AbortSignal): Promise<NearbyWorker[]>
+  browse(filters: DirectoryFilters, offset: number, signal: AbortSignal): Promise<WorkerDirectoryPage>
   getFeatured(origin: GeoPoint | null, signal?: AbortSignal): Promise<NearbyWorker[]>
   getById(id: string, origin: GeoPoint | null, signal?: AbortSignal): Promise<WorkerDetail | null>
 }
@@ -69,6 +81,30 @@ export const workersService: WorkersService = {
     const rows = data ?? []
     const reputation = await workerReviews.reputation(rows.map((worker) => worker.id), signal).catch(() => null)
     return rows.map((row) => toNearbyWorker(row, reputation?.get(row.id) ?? null))
+  },
+
+  async browse(filters, offset, signal) {
+    const { data, error } = await requireWorkerRpc().rpc('browse_worker_directory', {
+      p_query: filters.query?.trim().slice(0, WORKER_SEARCH_QUERY_MAX_LENGTH) || null,
+      p_category_id: filters.categoryId || null,
+      p_lat: filters.scope === 'zone' ? filters.origin.lat : null,
+      p_lng: filters.scope === 'zone' ? filters.origin.lng : null,
+      p_radius_km: filters.scope === 'zone' ? filters.radiusKm : SEARCH_DEFAULT_RADIUS_KM,
+      p_city_only: filters.scope === 'city',
+      p_offset: offset,
+    }).abortSignal(signal).single()
+    if (error) throw toDataError(error, 'No se pudo consultar el directorio. Inténtalo de nuevo.')
+
+    return {
+      counts: data.category_counts,
+      total: data.total,
+      workers: data.workers.map((row) => toNearbyWorker(row, {
+        completedServices: row.completed_services,
+        ratingCount: row.rating_count,
+        averageRating: row.average_rating,
+        positivePercent: row.positive_percent,
+      })),
+    }
   },
 
   getFeatured(origin, signal) {
