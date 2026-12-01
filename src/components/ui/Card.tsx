@@ -26,7 +26,7 @@ export function Card({
   return (
     <Component
       className={cn(
-        'rounded-lg border border-border/70 bg-white shadow-sm',
+        'rounded-lg border border-border bg-white shadow-sm',
         PADDING[padding],
         interactive &&
           'transition-[box-shadow,transform,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-md',

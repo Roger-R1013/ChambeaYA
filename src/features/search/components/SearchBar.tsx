@@ -41,7 +41,7 @@ export function SearchBar({ id, defaultValue = '', maxLength, className, onSearc
         placeholder="¿Qué servicio necesitas?"
         leftIcon={Search}
         enterKeyHint="search"
-        className="h-13 rounded-lg border-transparent shadow-md"
+        className="h-13 rounded-lg border-primary-200 shadow-md focus:ring-primary-500/40"
       />
     </form>
   )

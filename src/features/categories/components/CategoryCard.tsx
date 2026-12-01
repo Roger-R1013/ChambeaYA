@@ -16,16 +16,16 @@ export function CategoryCard({ category, onSelect, className }: CategoryCardProp
       onClick={() => onSelect?.(category)}
       className={cn(
         'group flex w-full flex-col items-center gap-2.5 rounded-lg p-2 text-center',
-        'transition-colors duration-200 hover:bg-white',
-        'md:flex-row md:items-center md:gap-3 md:border md:border-border/70 md:bg-white md:p-3.5 md:text-left md:shadow-xs md:hover:border-primary-200 md:hover:shadow-sm',
+        'bg-white ring-1 ring-inset ring-border transition-colors duration-200 hover:bg-primary-50 hover:ring-primary-200 md:ring-0',
+        'md:flex-row md:items-center md:gap-3 md:border md:border-border md:p-3.5 md:text-left md:shadow-xs md:hover:border-primary-200 md:hover:shadow-sm',
         className,
       )}
     >
       <span
         className={cn(
-          'flex size-14 shrink-0 items-center justify-center rounded-lg bg-white text-primary-600 shadow-xs ring-1 ring-border/70',
+          'flex size-14 shrink-0 items-center justify-center rounded-lg bg-primary-100 text-primary-700 shadow-xs ring-1 ring-primary-200',
           'transition-[background-color,color,transform] duration-200 group-hover:-translate-y-0.5 group-hover:bg-primary-600 group-hover:text-white',
-          'md:size-11 md:bg-primary-50 md:shadow-none md:ring-0 md:group-hover:translate-y-0',
+          'md:size-11 md:shadow-none md:ring-0 md:group-hover:translate-y-0',
         )}
       >
         {createElement(getCategoryIcon(category.id), {

@@ -14,7 +14,7 @@ export function WelcomePage() {
         aria-hidden
       >
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_30%_15%,rgb(255_255_255/0.2),transparent_45%)]" />
-        <Logo tone="white" size="sm" className="relative lg:hidden" />
+        <Logo tone="teal" size="sm" className="relative lg:hidden" />
         <ProximityIllustration className="relative mx-auto mt-2 max-w-[300px] sm:max-w-[360px] lg:mt-0 lg:max-w-[480px]" />
       </section>
 

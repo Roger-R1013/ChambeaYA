@@ -42,7 +42,7 @@ export function HomePage() {
             <button
               type="button"
               onClick={() => navigate(ROUTES.search)}
-              className="hidden shrink-0 items-center gap-1 rounded-sm text-label text-primary-700 hover:text-primary-800 sm:inline-flex"
+              className="hidden shrink-0 items-center gap-1 rounded-sm text-label text-primary-800 hover:text-navy sm:inline-flex"
             >
               Ver todo
               <ArrowRight className="size-4" strokeWidth={2} aria-hidden />
@@ -60,10 +60,10 @@ export function HomePage() {
             <ol className="grid gap-3 sm:grid-cols-3">
               {STEPS.map(({ icon: Icon, title, detail }) => (
                 <li key={title}>
-                  <Card className="h-full">
-                    <Icon className="mb-2 size-5 text-primary-600" aria-hidden />
-                    <h3 className="text-heading text-ink">{title}</h3>
-                    <p className="mt-1 text-label text-ink-muted">{detail}</p>
+                  <Card className="h-full border-navy-muted bg-navy">
+                    <Icon className="mb-2 size-5 text-cta" aria-hidden />
+                    <h3 className="text-heading text-white">{title}</h3>
+                    <p className="mt-1 text-label text-white/85">{detail}</p>
                   </Card>
                 </li>
               ))}

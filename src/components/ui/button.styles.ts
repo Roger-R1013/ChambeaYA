@@ -1,6 +1,6 @@
 import { cn } from '@/lib/cn'
 
-export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'inverse'
+export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'inverse' | 'cta'
 export type ButtonSize = 'sm' | 'md' | 'lg'
 
 const BASE =
@@ -11,6 +11,7 @@ const BASE =
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: 'bg-primary-600 text-white shadow-brand hover:bg-primary-700',
+  cta: 'bg-cta text-ink shadow-sm hover:bg-cta-hover',
   secondary: 'bg-primary-50 text-primary-700 hover:bg-primary-100',
   outline: 'border border-border-strong bg-white text-ink hover:border-primary-600 hover:bg-primary-50/50',
   ghost: 'text-ink-muted hover:bg-surface-muted hover:text-ink',

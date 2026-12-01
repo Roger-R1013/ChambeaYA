@@ -102,12 +102,12 @@ function WorkerRequestAction({ worker, backTo }: { worker: WorkerDetail; backTo?
   const requestPath = buildRequestWorkerPath(worker.id, backTo)
   if (user) {
     const path = user.accountType ? requestPath : withReturnPath(ROUTES.accountType, requestPath)
-    return <Link to={path} className={buttonStyles({ className: 'self-start' })}>Solicitar servicio</Link>
+    return <Link to={path} className={buttonStyles({ variant: 'cta', className: 'self-start' })}>Solicitar servicio</Link>
   }
 
   return (
     <div className="flex flex-col items-start gap-3">
-      <Button aria-expanded={showOptions} onClick={() => setShowOptions((visible) => !visible)}>Solicitar servicio</Button>
+      <Button variant="cta" aria-expanded={showOptions} onClick={() => setShowOptions((visible) => !visible)}>Solicitar servicio</Button>
       {showOptions && (
         <Card className="flex flex-col gap-3">
           <Alert tone="info">Para solicitar un servicio, inicia sesión o crea una cuenta de cliente.</Alert>

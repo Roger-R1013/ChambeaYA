@@ -9,7 +9,7 @@ export function BottomNavigation({ hasAccount }: { hasAccount: boolean }) {
   return (
     <nav
       aria-label="Navegación principal"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-navy-muted bg-navy pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
     >
       <ul className="mx-auto grid max-w-md grid-cols-4">
         {items.map((item) => {
@@ -22,12 +22,12 @@ export function BottomNavigation({ hasAccount }: { hasAccount: boolean }) {
                 aria-current={active ? (to.includes('#') ? 'location' : 'page') : undefined}
                 className={cn(
                   'relative flex h-16 flex-col items-center justify-center gap-1 text-micro transition-colors duration-200 focus-visible:outline-offset-[-4px]',
-                  active ? 'text-primary-700' : 'text-ink-subtle hover:text-ink',
+                  active ? 'text-primary-200' : 'text-white/85 hover:text-white',
                 )}
               >
                 <span
                   className={cn(
-                    'absolute top-0 h-0.5 w-8 rounded-full bg-primary-600 transition-[opacity,transform] duration-300',
+                    'absolute top-0 h-0.5 w-8 rounded-full bg-cta transition-[opacity,transform] duration-300',
                     active ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0',
                   )}
                   aria-hidden
@@ -35,7 +35,7 @@ export function BottomNavigation({ hasAccount }: { hasAccount: boolean }) {
                 <span
                   className={cn(
                     'flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-200',
-                    active && 'bg-primary-50',
+                    active && 'bg-navy-muted',
                   )}
                 >
                   <Icon className="size-[22px]" strokeWidth={active ? 2.25 : 1.75} aria-hidden />

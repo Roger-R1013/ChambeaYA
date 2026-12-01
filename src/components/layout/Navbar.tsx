@@ -14,10 +14,10 @@ export function Navbar({ user, isLoading }: { user: User | null; isLoading: bool
   const navItems = hasAccount ? MAIN_NAV_ITEMS : PUBLIC_NAV_ITEMS
 
   return (
-    <header className={cn('sticky top-0 z-40 border-b border-border/80 bg-white/90 backdrop-blur-md', hasAccount && 'hidden md:block')}>
+    <header className={cn('sticky top-0 z-40 border-b border-navy-muted bg-navy backdrop-blur-md', hasAccount && 'hidden md:block')}>
       <div className="container-app flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 md:flex-nowrap md:gap-x-2 lg:gap-x-6">
         <Link to={hasAccount ? ROUTES.home : ROUTES.publicHome} aria-label="ChambeaYA! - Inicio" className="shrink-0 rounded-md">
-          <Logo size="sm" className="max-sm:[&>span]:hidden" />
+          <Logo tone="dark" size="sm" className="max-sm:[&>span]:hidden" />
         </Link>
 
         <nav aria-label="Navegación principal" className="hidden md:block">
@@ -32,7 +32,7 @@ export function Navbar({ user, isLoading }: { user: User | null; isLoading: bool
                     aria-current={active ? (to.includes('#') ? 'location' : 'page') : undefined}
                     className={cn(
                       'flex h-10 items-center gap-1.5 rounded-md px-2 text-label transition-colors duration-200 lg:gap-2 lg:px-3.5',
-                      active ? 'bg-primary-50 text-primary-700' : 'text-ink-muted hover:bg-surface hover:text-ink',
+                      active ? 'bg-navy-muted text-primary-200' : 'text-white/85 hover:bg-navy-muted hover:text-white',
                     )}
                   >
                     <Icon className="size-[18px]" strokeWidth={2} aria-hidden />
@@ -46,8 +46,8 @@ export function Navbar({ user, isLoading }: { user: User | null; isLoading: bool
 
         {hasAccount && user ? (
           <Link to={ROUTES.profile} aria-label="Ir a mi perfil"
-            className="flex items-center gap-2.5 rounded-full py-1 pr-1 pl-3 transition-colors hover:bg-surface">
-            <span className="hidden text-label text-ink lg:inline">{user.firstName}</span>
+            className="flex items-center gap-2.5 rounded-full py-1 pr-1 pl-3 transition-colors hover:bg-navy-muted">
+            <span className="hidden text-label text-white lg:inline">{user.firstName}</span>
             <Avatar name={getFullName(user)} src={user.avatarUrl} size="sm" />
           </Link>
         ) : !isLoading && (
@@ -55,8 +55,8 @@ export function Navbar({ user, isLoading }: { user: User | null; isLoading: bool
             <Link to={ROUTES.accountType} className={buttonStyles({ size: 'sm' })}>Completar cuenta</Link>
           ) : (
             <div className="flex flex-wrap gap-1.5">
-              <Link to={ROUTES.login} className={buttonStyles({ variant: 'outline', size: 'sm' })}>Iniciar sesión</Link>
-              <Link to={ROUTES.register} className={buttonStyles({ size: 'sm' })}>Crear cuenta</Link>
+              <Link to={ROUTES.login} className={buttonStyles({ variant: 'outline', size: 'sm', className: 'border-white/60 bg-transparent text-white hover:border-white hover:bg-navy-muted' })}>Iniciar sesión</Link>
+              <Link to={ROUTES.register} className={buttonStyles({ size: 'sm', className: 'ring-1 ring-primary-400' })}>Crear cuenta</Link>
             </div>
           )
         )}

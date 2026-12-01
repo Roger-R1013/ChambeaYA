@@ -12,7 +12,7 @@ export function AuthLayout() {
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgb(255_255_255/0.06),transparent_40%)]"
           aria-hidden
         />
-        <Logo tone="white" size="md" className="relative" />
+        <Logo tone="teal" size="md" className="relative" />
 
         <div className="relative my-auto flex flex-col gap-10 py-10">
           <ProximityIllustration className="mx-auto max-w-[400px]" />
@@ -26,7 +26,7 @@ export function AuthLayout() {
                   </span>
                   <span>
                     <span className="block text-label font-semibold">{title}</span>
-                    <span className="block text-caption text-white/80">{description}</span>
+                    <span className="block text-caption text-white/90">{description}</span>
                   </span>
                 </li>
               ))}

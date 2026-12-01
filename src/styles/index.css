@@ -39,16 +39,20 @@
   --text-micro--font-weight: 600;
 
   /* Brand */
-  --color-primary-50: #edf4f3;
-  --color-primary-100: #dcebe9;
-  --color-primary-200: #b9d7d4;
-  --color-primary-300: #90bdb8;
-  --color-primary-400: #519f98;
-  --color-primary-500: #158c86;
-  --color-primary-600: #087f7c;
-  --color-primary-700: #065f60;
-  --color-primary-800: #064f53;
-  --color-primary-900: #06464b;
+  --color-navy: #0b1f3a;
+  --color-navy-muted: #13294b;
+  --color-primary-50: #e9f5f4;
+  --color-primary-100: #d4eeec;
+  --color-primary-200: #b2deda;
+  --color-primary-300: #83cbc6;
+  --color-primary-400: #46aba9;
+  --color-primary-500: #0f8b8d;
+  --color-primary-600: #0b6e74;
+  --color-primary-700: #095f65;
+  --color-primary-800: #084f56;
+  --color-primary-900: #073f47;
+  --color-cta: #f59e0b;
+  --color-cta-hover: #d97706;
 
   --color-accent-50: #fff4e5;
   --color-accent-100: #ffe3bf;
@@ -56,17 +60,22 @@
   --color-accent-700: #b35f00;
 
   /* Neutrals */
-  --color-ink: #0f172a;
-  --color-ink-muted: #465367;
+  --color-ink: #111827;
+  --color-ink-muted: #4b5563;
   --color-ink-subtle: #5e697b;
-  --color-surface: #edf0f3;
+  --color-surface: #eef2f5;
   --color-surface-muted: #e7ebef;
-  --color-border: #d8dee5;
+  --color-border: #d6dce3;
   --color-border-strong: #7a8796;
 
-  /* Original colors for the wordmark and map markers */
+  /* Logo */
   --color-logo-ink: #030f31;
-  --color-logo-inverse: #ccf5ef;
+  --color-logo-white: #ffffff;
+  --color-logo-orange: #ff8a00;
+  --color-logo-orange-dark: #a65000;
+  --text-shadow-logo: -1px 0 var(--color-logo-ink), 1px 0 var(--color-logo-ink), 0 -1px var(--color-logo-ink), 0 1px var(--color-logo-ink);
+
+  /* Original colors for map markers */
   --color-original-teal: #037f7d;
   --color-map-target: #036b72;
   --color-map-focus: #039f9c;
@@ -131,7 +140,7 @@
 @utility bg-brand-gradient {
   background-image: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--color-primary-700) 90%, var(--color-primary-600)) 0%,
+    var(--color-primary-600) 0%,
     var(--color-primary-700) 50%,
     var(--color-primary-900) 100%
   );

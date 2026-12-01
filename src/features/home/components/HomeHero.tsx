@@ -27,14 +27,14 @@ export function HomeHero({ user }: { user: User | null }) {
       <div className="pointer-events-none absolute -right-4 -bottom-12 hidden size-52 rounded-full border border-white/15 md:block" aria-hidden />
 
       <div className="relative max-w-xl">
-        <p className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-caption font-medium">
+        <p className="inline-flex items-center gap-1.5 rounded-full bg-cta px-3 py-1 text-caption font-medium text-ink">
           <MapPin className="size-3.5" strokeWidth={2} aria-hidden />
           {DEFAULT_LOCATION.label}
         </p>
         <h1 id="home-greeting" className="mt-4 text-title md:text-display">
           {user ? `${getTimeGreeting()}, ${user.firstName}` : 'Servicios a domicilio cerca de ti'}
         </h1>
-        <p className="mt-1 text-body text-white/85">{subtitle}</p>
+        <p className="mt-1 text-body text-white/90">{subtitle}</p>
         <SearchBar id="home-search" className="mt-5" />
       </div>
     </section>
