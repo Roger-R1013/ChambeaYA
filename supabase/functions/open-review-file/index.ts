@@ -25,6 +25,7 @@ function isUuid(value: unknown): value is string {
 
 function getTarget(body: unknown) {
   if (!body || typeof body !== 'object') return null
+  if ('reportId' in body && isUuid(body.reportId)) return { p_report_id: body.reportId }
   if ('documentId' in body && isUuid(body.documentId)) {
     return { p_document_id: body.documentId }
   }
@@ -63,9 +64,15 @@ Deno.serve(async (request) => {
     const user = (await userResponse.json()) as { id?: unknown }
     if (!isUuid(user.id)) return json({ error: 'unauthorized' }, 401)
 
+    const assurance = await fetch(`${projectUrl}/rest/v1/rpc/admin_has_aal2`, {
+      method: 'POST', headers: { apikey: publicKey, Authorization: authorization, 'Content-Type': 'application/json' }, body: '{}',
+    })
+    if (!assurance.ok || (await assurance.json()) !== true) return json({ error: 'forbidden' }, 403)
+
     const headers: Record<string, string> = { apikey: serviceKey, 'Content-Type': 'application/json' }
     if (serviceKey.startsWith('eyJ')) headers.Authorization = `Bearer ${serviceKey}`
-    const lookup = await fetch(`${projectUrl}/rest/v1/rpc/admin_review_file`, {
+    const report = 'p_report_id' in target
+    const lookup = await fetch(`${projectUrl}/rest/v1/rpc/${report ? 'security_report_file' : 'security_review_file'}`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ ...target, p_reviewer: user.id }),
@@ -76,7 +83,7 @@ Deno.serve(async (request) => {
     }
     const [object] = (await lookup.json()) as { bucket_id: string; object_name: string }[]
     if (!object) return json({ error: 'file_unavailable' }, 404)
-    const bucket = 'p_document_id' in target ? 'worker-certificates' : 'identity-documents'
+    const bucket = report ? 'security-evidence' : 'p_document_id' in target ? 'worker-certificates' : 'identity-documents'
     if (object.bucket_id !== bucket || !object.object_name) return json({ error: 'lookup_failed' }, 502)
 
     const objectPath = object.object_name.split('/').map(encodeURIComponent).join('/')

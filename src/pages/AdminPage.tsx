@@ -13,10 +13,10 @@ import { DOCUMENT_REVIEW_STATUS, documentKindLabel } from '@/features/profile/pr
 import { VERIFICATION_META } from '@/features/profile/verification'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import {
-  ADMIN_PAGE_SIZE, adminService, type AdminDocument, type AdminIdentityRequest,
+  ADMIN_PAGE_SIZE, adminService, type AdminDocument,
 } from '@/services/admin.service'
-import { IDENTITY_DOCUMENT_KINDS } from '@/services/verification.service'
-import type { IdentityDocumentKind } from '@/types/profile'
+import { SecurityCenter } from '@/features/admin/SecurityCenter'
+import { AdminMfaGate } from '@/features/admin/AdminMfaGate'
 
 const METRICS = [
   { key: 'workers', label: 'Trabajadores registrados' },
@@ -30,15 +30,9 @@ const METRICS = [
 const SECTIONS = [
   { id: 'documents', label: 'Documentos profesionales' },
   { id: 'history', label: 'Historial documental' },
-  { id: 'identity', label: 'Verificación de identidad' },
+  { id: 'identity', label: 'Seguridad y expedientes' },
   { id: 'workers', label: 'Trabajadores' },
 ] as const
-
-const IDENTITY_LABELS: Record<IdentityDocumentKind, string> = {
-  id_front: 'Anverso del documento',
-  id_back: 'Reverso del documento',
-  selfie: 'Selfie',
-}
 
 const NUMBER_FORMAT = new Intl.NumberFormat('es-BO')
 const DATE_FORMAT = new Intl.DateTimeFormat('es-BO', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/La_Paz' })
@@ -161,51 +155,6 @@ function Documents({ history, refreshKey, userId, onReviewed }: {
   )
 }
 
-function IdentityItem({ item, userId, onReviewed }: { item: AdminIdentityRequest; userId: string; onReviewed: () => void }) {
-  return (
-    <Card as="article" padding="md" className="flex flex-col gap-3">
-      <div>
-        <h3 className="wrap-break-word text-heading text-ink">{item.worker_name}</h3>
-        <p className="text-caption text-ink-muted">{item.submitted_at ? `Solicitud del ${formatReviewDate(item.submitted_at)}` : 'Fecha de solicitud sin registrar'}</p>
-      </div>
-      <ul className="flex flex-wrap items-start gap-3">
-        {IDENTITY_DOCUMENT_KINDS.map((kind) => (
-          <li key={kind}>
-            {item.available_files.includes(kind) ? (
-              <ReviewFileButton label={IDENTITY_LABELS[kind]}
-                getUrl={() => adminService.getFileUrl({ workerId: item.worker_id, requestId: item.request_id, kind })} />
-            ) : (
-              <p className="text-caption text-ink-muted">{IDENTITY_LABELS[kind]} no disponible</p>
-            )}
-          </li>
-        ))}
-      </ul>
-      {item.worker_id === userId ? (
-        <p className="text-caption text-ink-muted">Otro administrador debe revisar esta solicitud.</p>
-      ) : (
-        <ReviewActions canApprove={item.available_files.length === IDENTITY_DOCUMENT_KINDS.length} requireApprovalNote
-          onReviewed={onReviewed}
-          onReview={(approve, note) => adminService.reviewIdentity(item.worker_id, item.request_id, approve, note)} />
-      )}
-    </Card>
-  )
-}
-
-function IdentityQueue({ refreshKey, userId, onReviewed }: { refreshKey: number; userId: string; onReviewed: () => void }) {
-  return (
-    <>
-      <p className="text-label text-ink-muted">
-        Revisa manualmente el anverso, el reverso y la selfie de cada solicitud antes de resolverla.
-      </p>
-      <AdminList load={adminService.listIdentityRequests} refreshKey={refreshKey} empty="No hay solicitudes de identidad pendientes.">
-        {(items) => <ul className="grid gap-4 lg:grid-cols-2">
-          {items.map((item) => <li key={item.request_id}><IdentityItem item={item} userId={userId} onReviewed={onReviewed} /></li>)}
-        </ul>}
-      </AdminList>
-    </>
-  )
-}
-
 function Workers({ refreshKey }: { refreshKey: number }) {
   return (
     <AdminList load={adminService.listWorkers} refreshKey={refreshKey} empty="Aún no hay trabajadores registrados.">
@@ -253,7 +202,7 @@ function Workers({ refreshKey }: { refreshKey: number }) {
 }
 
 function AdminDashboard({ userId }: { userId: string }) {
-  const [section, setSection] = useState<(typeof SECTIONS)[number]['id']>('documents')
+  const [section, setSection] = useState<(typeof SECTIONS)[number]['id']>('identity')
   const [refreshKey, setRefreshKey] = useState(0)
   const [reviewSaved, setReviewSaved] = useState(false)
   function refresh() {
@@ -288,7 +237,7 @@ function AdminDashboard({ userId }: { userId: string }) {
         {(section === 'documents' || section === 'history') && (
           <Documents history={section === 'history'} refreshKey={refreshKey} userId={userId} onReviewed={onReviewed} />
         )}
-        {section === 'identity' && <IdentityQueue refreshKey={refreshKey} userId={userId} onReviewed={onReviewed} />}
+        {section === 'identity' && <SecurityCenter refreshKey={refreshKey} onReviewed={onReviewed} />}
         {section === 'workers' && <Workers refreshKey={refreshKey} />}
       </section>
     </>
@@ -300,7 +249,7 @@ function ProtectedAdmin({ userId }: { userId: string }) {
   if (permission.status === 'loading') return <LoadingState label="Comprobando permisos..." />
   if (permission.status === 'error') return <Alert>{permission.error.message}</Alert>
   if (!permission.data) return <Alert>Esta cuenta no tiene acceso al panel de administración.</Alert>
-  return <AdminDashboard userId={userId} />
+  return <AdminMfaGate><AdminDashboard userId={userId} /></AdminMfaGate>
 }
 
 export function AdminPage() {

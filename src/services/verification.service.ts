@@ -1,4 +1,5 @@
 import { toDataError } from '@/features/auth/utils/authErrors'
+import { securityError, securityRpc } from '@/services/professionalSecurity.service'
 import { requireSupabase } from '@/lib/supabase'
 import type {
   CertificateInput,
@@ -170,31 +171,14 @@ export const verificationService = {
       .upload(path, image, { contentType: image.type, upsert: false })
     if (upload.error) throw toDataError(upload.error, 'No se pudo subir la imagen. Inténtalo de nuevo.')
 
-    // One row per (worker, kind): there is no UPDATE grant, so replace = delete + insert.
-    if (previous) {
-      const removal = await client.from('identity_documents').delete().eq('worker_id', userId).eq('kind', kind)
-      if (removal.error) {
-        await removeFiles(IDENTITY_BUCKET, [path])
-        throw toDataError(removal.error, 'No se pudo reemplazar la imagen.')
-      }
-    }
-
-    const { data, error } = await client
-      .from('identity_documents')
-      .insert({ worker_id: userId, kind, storage_path: path })
-      .select('kind, storage_path, created_at')
-      .single<IdentityDocumentRow>()
-    if (error || !data) {
+    try {
+      const data = await securityRpc<IdentityDocumentRow>('save_private_identity_attachment', { p_kind: kind, p_path: path })
+      if (previous) await removeFiles(IDENTITY_BUCKET, [previous.storagePath])
+      return { kind: data.kind, storagePath: data.storage_path, createdAt: data.created_at }
+    } catch (cause) {
       await removeFiles(IDENTITY_BUCKET, [path])
-      if (previous) {
-        // Restore the previous pointer so the worker does not lose the earlier upload.
-        await client.from('identity_documents').insert({ worker_id: userId, kind, storage_path: previous.storagePath })
-      }
-      throw toDataError(error, 'No se pudo guardar la imagen. Inténtalo de nuevo.')
+      throw cause
     }
-
-    if (previous) await removeFiles(IDENTITY_BUCKET, [previous.storagePath])
-    return { kind: data.kind, storagePath: data.storage_path, createdAt: data.created_at }
   },
 
   getIdentityDocumentUrl(path: string): Promise<string> {
@@ -205,7 +189,7 @@ export const verificationService = {
   async submitIdentityVerification(): Promise<VerificationStatus> {
     const client = requireSupabase()
     const { data, error } = await client.rpc('submit_identity_verification')
-    if (error) throw toDataError(error, 'No se pudo enviar la solicitud. Inténtalo de nuevo.')
+    if (error) throw securityError(error, 'No se pudo enviar la solicitud. Inténtalo de nuevo.')
     return (data as VerificationStatus | null) ?? 'pending'
   },
 }

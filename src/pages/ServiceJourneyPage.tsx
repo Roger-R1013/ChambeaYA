@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { LocateFixed, MapPin, Navigation, RefreshCw } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Section } from '@/components/layout/Section'
 import { Alert } from '@/components/ui/Alert'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { buttonStyles } from '@/components/ui/button.styles'
 import { Card } from '@/components/ui/Card'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { Select } from '@/components/ui/Select'
@@ -222,6 +223,7 @@ function JourneyScreen({ id, userId }: { id: string; userId: string }) {
                 )}
                 {status === 'paused' && <p className="text-label text-ink-muted">La ubicación ya no se comparte.</p>}
                 {terminated && <p className="text-label text-ink-muted">Seguimiento finalizado.</p>}
+                {status === 'arrived' && <Link to={back} className={buttonStyles({ size: 'sm', variant: 'secondary', className: 'self-start' })}>Ver código y estado del servicio</Link>}
                 {destinationData && status !== 'cancelled' && (
                   <div className="flex items-start gap-2 text-label text-ink-muted">
                     <MapPin className="mt-0.5 size-4 shrink-0 text-original-teal" aria-hidden />

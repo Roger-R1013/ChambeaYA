@@ -31,14 +31,6 @@ export interface AdminDocument {
   file_available: boolean
 }
 
-export interface AdminIdentityRequest {
-  worker_id: string
-  worker_name: string
-  request_id: string
-  submitted_at: string | null
-  available_files: IdentityDocumentKind[]
-}
-
 export interface AdminWorker {
   id: string
   name: string
@@ -51,8 +43,8 @@ export interface AdminWorker {
   documents_rejected: number
 }
 
-type ReviewFile = { documentId: string } | { workerId: string; requestId: string; kind: IdentityDocumentKind }
-type AdminListRpc = 'admin_documents' | 'admin_identity_queue' | 'admin_workers'
+type ReviewFile = { documentId: string } | { workerId: string; requestId: string; kind: IdentityDocumentKind } | { reportId: string }
+type AdminListRpc = 'admin_documents' | 'admin_workers'
 
 async function loadPage<T>(
   rpc: AdminListRpc,
@@ -81,10 +73,6 @@ export const adminService = {
     return loadPage<AdminDocument>('admin_documents', { p_history: history, p_offset: offset }, signal)
   },
 
-  listIdentityRequests(offset: number, signal: AbortSignal) {
-    return loadPage<AdminIdentityRequest>('admin_identity_queue', { p_offset: offset }, signal)
-  },
-
   listWorkers(offset: number, signal: AbortSignal) {
     return loadPage<AdminWorker>('admin_workers', { p_offset: offset }, signal)
   },
@@ -94,13 +82,6 @@ export const adminService = {
       p_document_id: id, p_approve: approve, p_note: note,
     })
     if (error) throw toDataError(error, 'No se pudo registrar la revisión del documento.')
-  },
-
-  async reviewIdentity(workerId: string, requestId: string, approve: boolean, note: string): Promise<void> {
-    const { error } = await requireSupabase().rpc('admin_review_identity', {
-      p_worker_id: workerId, p_request_id: requestId, p_approve: approve, p_note: note,
-    })
-    if (error) throw toDataError(error, 'No se pudo registrar la revisión de identidad.')
   },
 
   async getFileUrl(file: ReviewFile): Promise<string> {

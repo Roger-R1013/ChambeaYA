@@ -2,7 +2,7 @@ import type { Category } from './category'
 import type { WorkerAvailability } from './worker'
 
 /** Mirrors `public.verification_status`. Only the review process can change it. */
-export type VerificationStatus = 'unverified' | 'pending' | 'verified' | 'rejected'
+export type VerificationStatus = 'unverified' | 'pending' | 'in_review' | 'corrections' | 'verified' | 'rejected'
 
 /** Mirrors `public.pricing_mode` (migration 0004). */
 export type PricingMode = 'per_hour' | 'per_job' | 'quote'
@@ -47,7 +47,7 @@ export interface WorkerProfileInput {
   experienceYears: number
   serviceRadiusKm: number
   availability: WorkerAvailability
-  serviceZoneId: string
+  serviceZoneId: string | null
   pricingMode: PricingMode
   baseRateBob: number | null
 }

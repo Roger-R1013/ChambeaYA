@@ -15,7 +15,6 @@ import { PublicHomePage } from '@/pages/PublicHomePage'
 import { ServicesPage } from '@/pages/ServicesPage'
 import { WelcomePage } from '@/pages/WelcomePage'
 import { WorkerDetailPage } from '@/pages/WorkerDetailPage'
-import { WorkerVerificationPage } from '@/pages/WorkerVerificationPage'
 import { GuestOnly, RequireAccountType, RequireAuth, RequireWorker } from './guards'
 
 export const router = createBrowserRouter([
@@ -97,7 +96,10 @@ export const router = createBrowserRouter([
                         path: ROUTES.workerProfessional,
                         lazy: { Component: async () => (await import('@/pages/WorkerProfessionalPage')).WorkerProfessionalPage },
                       },
-                      { path: ROUTES.workerVerification, element: <WorkerVerificationPage /> },
+                      {
+                        path: ROUTES.workerVerification,
+                        lazy: { Component: async () => (await import('@/pages/WorkerVerificationPage')).WorkerVerificationPage },
+                      },
                     ],
                   },
                   {

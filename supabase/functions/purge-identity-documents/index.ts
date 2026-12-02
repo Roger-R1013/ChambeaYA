@@ -27,7 +27,7 @@ interface DueObject {
 }
 
 const BATCH_SIZE = 100
-const ALLOWED_BUCKETS = new Set(['identity-documents', 'worker-certificates'])
+const ALLOWED_BUCKETS = new Set(['identity-documents', 'worker-certificates', 'security-evidence'])
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -64,17 +64,24 @@ Deno.serve(async (request) => {
   const rpc = (name: string, body: unknown) =>
     fetch(`${supabaseUrl}/rest/v1/rpc/${name}`, { method: 'POST', headers, body: JSON.stringify(body) })
 
-  const dueResponse = await rpc('storage_objects_due_for_purge', {})
+  const [dueResponse, evidenceResponse, locationsResponse] = await Promise.all([
+    rpc('storage_objects_due_for_purge', {}), rpc('security_evidence_due', {}), rpc('purge_professional_locations', {}),
+  ])
   if (!dueResponse.ok) {
     console.error('purge: could not list due objects', dueResponse.status)
     return json({ error: 'list_failed' }, 502)
   }
-  const due = ((await dueResponse.json()) as DueObject[]).filter((item) => ALLOWED_BUCKETS.has(item.bucket_id))
+  const due = [
+    ...(await dueResponse.json()) as DueObject[],
+    ...(evidenceResponse.ok ? (await evidenceResponse.json()) as DueObject[] : []),
+  ].filter((item) => ALLOWED_BUCKETS.has(item.bucket_id))
 
   const byBucket = new Map<string, string[]>()
   for (const item of due) byBucket.set(item.bucket_id, [...(byBucket.get(item.bucket_id) ?? []), item.object_name])
 
-  const result = { due: due.length, filesRemoved: 0, rowsRemoved: 0, failedBatches: 0 }
+  const result = { due: due.length, filesRemoved: 0, rowsRemoved: 0,
+    locationsRemoved: locationsResponse.ok ? Number(await locationsResponse.json()) || 0 : 0,
+    failedBatches: Number(!evidenceResponse.ok) + Number(!locationsResponse.ok) }
 
   for (const [bucket, paths] of byBucket) {
     const removed: string[] = []
@@ -96,7 +103,9 @@ Deno.serve(async (request) => {
 
     if (removed.length > 0) {
       // Only rows whose file no longer exists are deleted (checked in SQL).
-      const finalize = await rpc('finalize_storage_purge', { p_bucket: bucket, p_paths: removed })
+      const finalize = bucket === 'security-evidence'
+        ? await rpc('finalize_security_evidence_purge', { p_paths: removed })
+        : await rpc('finalize_storage_purge', { p_bucket: bucket, p_paths: removed })
       if (finalize.ok) result.rowsRemoved += Number(await finalize.json()) || 0
       else {
         result.failedBatches++
@@ -104,6 +113,10 @@ Deno.serve(async (request) => {
       }
     }
   }
+
+  // Also clear facial pointers after the legacy identity-retention pass.
+  const faces = await rpc('finalize_security_evidence_purge', { p_paths: [] })
+  if (!faces.ok) result.failedBatches++
 
   console.log('purge: done', JSON.stringify(result))
   return json(result, result.failedBatches > 0 ? 207 : 200)

@@ -92,7 +92,7 @@ export function toWorkerProfessionalValues(profile: WorkerProfile): WorkerProfes
   }
 }
 
-export function validateWorkerProfessional(values: WorkerProfessionalValues): FormErrors<WorkerProfessionalValues> {
+export function validateWorkerProfessional(values: WorkerProfessionalValues, requireZone = true): FormErrors<WorkerProfessionalValues> {
   const profession = values.profession.trim()
   const description = values.description.trim()
   const experience = parseInteger(values.experienceYears)
@@ -121,7 +121,7 @@ export function validateWorkerProfessional(values: WorkerProfessionalValues): Fo
       radius === null || radius < RADIUS_MIN || radius > RADIUS_MAX
         ? `Ingresa un radio entre ${RADIUS_MIN} y ${RADIUS_MAX} km.`
         : undefined,
-    serviceZoneId: !values.serviceZoneId ? 'Selecciona la zona donde trabajas.' : undefined,
+    serviceZoneId: requireZone && !values.serviceZoneId ? 'Selecciona la zona donde trabajas.' : undefined,
     pricingMode: !values.pricingMode ? 'Indica cómo cobras tus servicios.' : undefined,
     baseRateBob: !requiresRate(values.pricingMode)
       ? undefined

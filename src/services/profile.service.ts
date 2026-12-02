@@ -1,4 +1,5 @@
 import { toDataError } from '@/features/auth/utils/authErrors'
+import { securityError, securityRpc } from '@/services/professionalSecurity.service'
 import { requireSupabase } from '@/lib/supabase'
 import { categoriesService } from '@/services/categories.service'
 import type {
@@ -68,7 +69,7 @@ export const profileService = {
       .update({ first_name: firstName.trim(), last_name: lastName.trim(), phone: normalizePhone(phone) })
       .eq('id', userId)
       .select('id')
-    if (error) throw toDataError(error, 'No se pudieron guardar tus datos. Inténtalo de nuevo.')
+    if (error) throw securityError(error, 'No se pudieron guardar tus datos. Inténtalo de nuevo.')
     // RLS hides foreign rows instead of failing: 0 rows means nothing was saved.
     if (!data || data.length !== 1) throw toDataError({ message: 'profile_not_found' })
   },
@@ -148,9 +149,9 @@ export const profileService = {
   /**
    * Uploads a new profile photo to the PUBLIC `avatars` bucket and links it to
    * the profile. The image is re-encoded first (metadata such as GPS removed).
-   * Returns the new public URL.
+   * Workers with an approval keep the current public photo until review.
    */
-  async uploadAvatar(userId: string, file: File, previousUrl?: string): Promise<string> {
+  async uploadAvatar(userId: string, file: File, previousUrl?: string): Promise<'updated' | 'staged'> {
     const invalid = validateUploadFile(file, IMAGE_MIME_TYPES)
     if (invalid) throw new Error(invalid)
 
@@ -164,6 +165,13 @@ export const profileService = {
     if (upload.error) throw toDataError(upload.error, 'No se pudo subir la foto. Inténtalo de nuevo.')
 
     const { data: urlData } = client.storage.from(AVATAR_BUCKET).getPublicUrl(path)
+    try {
+      const staged = await securityRpc<boolean>('stage_worker_public_avatar', { p_path: path, p_url: urlData.publicUrl })
+      if (staged) return 'staged'
+    } catch (cause) {
+      await client.storage.from(AVATAR_BUCKET).remove([path])
+      throw cause
+    }
     const { data, error } = await client
       .from('profiles')
       .update({ avatar_url: urlData.publicUrl })
@@ -172,7 +180,7 @@ export const profileService = {
     if (error || !data || data.length !== 1) {
       // Do not leave orphan files when the profile could not be updated.
       await client.storage.from(AVATAR_BUCKET).remove([path])
-      throw toDataError(error ?? { message: 'profile_not_found' }, 'No se pudo guardar la foto de perfil.')
+      throw securityError(error ?? { message: 'profile_not_found' }, 'No se pudo guardar la foto de perfil.')
     }
 
     const previousPath = ownAvatarPath(previousUrl, userId)
@@ -180,13 +188,13 @@ export const profileService = {
       // Best effort: a leftover old file is harmless and can be cleaned later.
       await client.storage.from(AVATAR_BUCKET).remove([previousPath])
     }
-    return urlData.publicUrl
+    return 'updated'
   },
 
   async removeAvatar(userId: string, currentUrl?: string): Promise<void> {
     const client = requireSupabase()
     const { data, error } = await client.from('profiles').update({ avatar_url: null }).eq('id', userId).select('id')
-    if (error) throw toDataError(error, 'No se pudo quitar la foto de perfil.')
+    if (error) throw securityError(error, 'No se pudo quitar la foto de perfil.')
     if (!data || data.length !== 1) throw toDataError({ message: 'profile_not_found' })
 
     const path = ownAvatarPath(currentUrl, userId)

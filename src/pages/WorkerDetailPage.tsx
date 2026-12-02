@@ -19,6 +19,7 @@ import { PRICING_META } from '@/features/profile/pricing'
 import { AVAILABILITY_META } from '@/features/workers/availability'
 import { WorkerReviewsSection } from '@/features/workers/components/WorkerReviewsSection'
 import { useAsyncData } from '@/hooks/useAsyncData'
+import { InteractionReport } from '@/features/serviceRequests/InteractionReport'
 import { workersService } from '@/services/workers.service'
 import type { WorkerDetail } from '@/types/worker'
 import { formatMoney, getFullName } from '@/utils/format'
@@ -201,6 +202,7 @@ export function WorkerDetailPage() {
             )}
           </Card>
           <WorkerRequestAction key={worker.id} worker={worker} backTo={backTo} />
+          {user?.accountType && user.id !== worker.id && <InteractionReport userId={user.id} target={worker.id} targetName={getFullName(worker)} />}
           <ProfessionalInformation worker={worker} />
           <WorkerReviewsSection key={worker.id} workerId={worker.id} />
         </>

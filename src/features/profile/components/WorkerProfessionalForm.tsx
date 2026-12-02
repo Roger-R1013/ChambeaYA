@@ -30,6 +30,7 @@ export interface WorkerProfessionalFormProps {
   categories: CatalogCategory[]
   zones: ServiceZone[]
   onSaved: () => void
+  canConfigureLocation?: boolean
 }
 
 function sameIds(a: string[], b: string[]): boolean {
@@ -45,7 +46,8 @@ function SectionTitle({ title, description }: { title: string; description: stri
   )
 }
 
-export function WorkerProfessionalForm({ userId, profile, categories, zones, onSaved }: WorkerProfessionalFormProps) {
+export function WorkerProfessionalForm({ userId, profile, categories, zones, onSaved,
+  canConfigureLocation = profile.verificationStatus === 'verified' }: WorkerProfessionalFormProps) {
   const [categoryIds, setCategoryIds] = useState<string[]>(profile.categoryIds)
   const [categoriesTouched, setCategoriesTouched] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -54,7 +56,7 @@ export function WorkerProfessionalForm({ userId, profile, categories, zones, onS
 
   const form = useForm<WorkerProfessionalValues>({
     initialValues: toWorkerProfessionalValues(profile),
-    validate: validateWorkerProfessional,
+    validate: (values) => validateWorkerProfessional(values, canConfigureLocation),
     onSubmit: async (values) => {
       setSaved(false)
       setCategoriesTouched(true)
@@ -66,8 +68,8 @@ export function WorkerProfessionalForm({ userId, profile, categories, zones, onS
         description: values.description,
         experienceYears: Number(values.experienceYears),
         serviceRadiusKm: Number(values.serviceRadiusKm),
-        availability: values.availability,
-        serviceZoneId: values.serviceZoneId,
+        availability: canConfigureLocation ? values.availability : 'offline',
+        serviceZoneId: canConfigureLocation ? values.serviceZoneId : profile.serviceZoneId,
         pricingMode,
         baseRateBob: requiresRate(pricingMode) ? parseRate(values.baseRateBob) : null,
       })
@@ -154,7 +156,7 @@ export function WorkerProfessionalForm({ userId, profile, categories, zones, onS
         </FormField>
       </div>
 
-      <SectionTitle
+      {canConfigureLocation && <><SectionTitle
         title="Zona de cobertura"
         description="Elige tu zona base. Nunca mostramos tu dirección exacta a los clientes."
       />
@@ -206,7 +208,7 @@ export function WorkerProfessionalForm({ userId, profile, categories, zones, onS
             />
           )}
         </FormField>
-      </div>
+      </div></>}
 
       <SectionTitle
         title="Precio orientativo"
@@ -248,9 +250,10 @@ export function WorkerProfessionalForm({ userId, profile, categories, zones, onS
         </FormField>
       )}
 
-      <SectionTitle title="Disponibilidad y categorías" description="Indica si puedes tomar trabajos ahora y en qué rubros." />
+      <SectionTitle title={canConfigureLocation ? 'Disponibilidad y categorías' : 'Categorías'}
+        description={canConfigureLocation ? 'Indica si puedes tomar trabajos ahora y en qué rubros.' : 'Selecciona los rubros de tus servicios.'} />
 
-      <AvailabilitySelector
+      {canConfigureLocation && <AvailabilitySelector
         name="worker-availability"
         value={form.values.availability}
         onChange={(value) => {
@@ -258,7 +261,7 @@ export function WorkerProfessionalForm({ userId, profile, categories, zones, onS
           form.setFieldValue('availability', value)
         }}
         disabled={form.isSubmitting}
-      />
+      />}
 
       <CategorySelector
         id="worker-categories"

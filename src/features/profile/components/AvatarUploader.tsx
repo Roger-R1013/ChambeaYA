@@ -18,7 +18,9 @@ type Status = { kind: 'idle' } | { kind: 'busy'; action: 'upload' | 'remove' } |
 export function AvatarUploader({ user }: { user: User }) {
   const { refreshProfile } = useAuth()
   const inputRef = useRef<HTMLInputElement>(null)
+  const cameraRef = useRef<HTMLInputElement>(null)
   const [preview, setPreview] = useState<string | null>(null)
+  const [pending, setPending] = useState<File | null>(null)
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const fullName = getFullName(user)
   const isBusy = status.kind === 'busy'
@@ -41,15 +43,25 @@ export function AvatarUploader({ user }: { user: User }) {
     }
 
     setPreview(URL.createObjectURL(file))
+    if (user.accountType === 'worker') {
+      setPending(file)
+      setStatus({ kind: 'idle' })
+      return
+    }
+    await savePhoto(file)
+  }
+
+  async function savePhoto(file: File) {
     setStatus({ kind: 'busy', action: 'upload' })
     try {
-      await profileService.uploadAvatar(user.id, file, user.avatarUrl)
+      const result = await profileService.uploadAvatar(user.id, file, user.avatarUrl)
       await refreshProfile()
-      setStatus({ kind: 'success', message: 'Tu foto de perfil se actualizó correctamente.' })
+      setStatus({ kind: 'success', message: result === 'staged' ? 'Cambio enviado a revisión. Tu foto aprobada se mantiene visible.' : 'Tu foto de perfil se actualizó correctamente.' })
     } catch (error) {
       setStatus({ kind: 'error', message: error instanceof Error ? error.message : 'No se pudo subir la foto.' })
     } finally {
       setPreview(null)
+      setPending(null)
     }
   }
 
@@ -103,7 +115,12 @@ export function AvatarUploader({ user }: { user: User }) {
             >
               {user.avatarUrl ? 'Cambiar foto' : 'Subir foto'}
             </Button>
-            {user.avatarUrl && (
+            {user.accountType === 'worker' && <>
+              <input ref={cameraRef} type="file" accept={IMAGE_MIME_TYPES.join(',')} capture="user" className="sr-only"
+                onChange={handleFile} disabled={isBusy} tabIndex={-1} aria-hidden />
+              <Button variant="outline" onClick={() => cameraRef.current?.click()} disabled={isBusy}>Tomar foto</Button>
+            </>}
+            {user.avatarUrl && !pending && (
               <Button
                 variant="ghost"
                 leftIcon={Trash2}
@@ -116,6 +133,10 @@ export function AvatarUploader({ user }: { user: User }) {
               </Button>
             )}
           </div>
+          {pending && <div className="flex flex-wrap gap-2">
+            <Button size="sm" isLoading={isBusy} onClick={() => savePhoto(pending)}>Confirmar foto</Button>
+            <Button size="sm" variant="ghost" disabled={isBusy} onClick={() => { setPending(null); setPreview(null) }}>Cancelar</Button>
+          </div>}
           <p className="text-caption text-ink-subtle">
             JPG, PNG o WEBP de hasta 5 MB. Esta foto es pública: no subas documentos de identidad aquí. Eliminamos los
             datos de ubicación de la imagen antes de guardarla.

@@ -19,6 +19,7 @@ import {
   COMPLETED_REQUEST, parseRequestPrice, REQUEST_STATUS, requestMoney, requestSchedule, requestTimestamp,
 } from '@/features/serviceRequests/presentation'
 import { ServiceCompletion } from '@/features/serviceRequests/ServiceCompletion'
+import { ServiceSafety } from '@/features/serviceRequests/ServiceSafety'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { serviceRequests } from '@/services/serviceRequests.service'
 import type { RequestAction, ServiceOffer, ServiceRequestDetail } from '@/types/serviceRequest'
@@ -171,7 +172,9 @@ function RequestContent({ request, userId, onSaved, onCompleted, onReviewed }: {
           </div>
         )}
       </Card>
-      {request.client_id === userId && <ServiceCompletion request={request} onCompleted={onCompleted} onReviewed={onReviewed} />}
+      <ServiceSafety request={request} userId={userId}>
+        {request.client_id === userId && <ServiceCompletion request={request} onCompleted={onCompleted} onReviewed={onReviewed} />}
+      </ServiceSafety>
       <Card padding="lg">
         <Section id="service-request-location" title="Ubicación del servicio">
           {request.location ? (

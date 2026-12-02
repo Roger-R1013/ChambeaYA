@@ -11,6 +11,8 @@ export const DOCUMENT_LABELS: Record<ProfessionalDocumentKind, string> = {
 export const DOCUMENT_REVIEW_STATUS = {
   unverified: { label: 'Sin revisar', tone: 'neutral' },
   pending: { label: 'En revisión', tone: 'warning' },
+  in_review: { label: 'En revisión', tone: 'warning' },
+  corrections: { label: 'Requiere correcciones', tone: 'accent' },
   verified: { label: 'Aprobado', tone: 'success' },
   rejected: { label: 'Rechazado', tone: 'accent' },
 } as const satisfies Record<VerificationStatus, { label: string; tone: 'neutral' | 'warning' | 'success' | 'accent' }>

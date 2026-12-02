@@ -1,50 +1,22 @@
 import { PageHeader } from '@/components/layout/PageHeader'
+import { Link } from 'react-router'
 import { Section } from '@/components/layout/Section'
 import { Alert } from '@/components/ui/Alert'
-import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
-import { LoadingState } from '@/components/ui/LoadingState'
 import { ROUTES } from '@/config/routes'
 import { useAuth } from '@/features/auth/hooks/useAuth'
-import { WorkerProfessionalForm } from '@/features/profile/components/WorkerProfessionalForm'
-import { useCatalogCategories, useServiceZones, useWorkerProfile } from '@/features/profile/hooks/useProfileData'
+import { WorkerProfessionalContent } from '@/features/profile/components/WorkerProfessionalContent'
+import { useWorkerProfile } from '@/features/profile/hooks/useProfileData'
 import { WorkerAvailabilitySettings } from '@/features/workers/components/WorkerAvailabilitySettings'
-
-function WorkerProfessionalContent({ userId }: { userId: string }) {
-  const profileState = useWorkerProfile(userId)
-  const categoriesState = useCatalogCategories()
-  const zonesState = useServiceZones()
-
-  if (profileState.status === 'loading' || categoriesState.status === 'loading' || zonesState.status === 'loading') {
-    return <LoadingState label="Cargando tu perfil profesional..." />
-  }
-
-  if (profileState.status === 'error' || categoriesState.status === 'error' || zonesState.status === 'error') {
-    const error = profileState.error ?? categoriesState.error ?? zonesState.error
-    return (
-      <div className="flex flex-col items-start gap-4">
-        <Alert>{error?.message ?? 'No se pudo cargar la información.'}</Alert>
-        <Button variant="secondary" onClick={() => window.location.reload()}>
-          Reintentar
-        </Button>
-      </div>
-    )
-  }
-
-  return (
-    <WorkerProfessionalForm
-      userId={userId}
-      profile={profileState.data}
-      categories={categoriesState.data}
-      zones={zonesState.data}
-      onSaved={profileState.reload}
-    />
-  )
-}
 
 export function WorkerProfessionalPage() {
   const { user } = useAuth()
   if (!user) return null
+  return <WorkerProfessionalScreen userId={user.id} />
+}
+
+function WorkerProfessionalScreen({ userId }: { userId: string }) {
+  const profile = useWorkerProfile(userId)
 
   return (
     <div className="container-app pt-6 md:pt-8">
@@ -55,11 +27,15 @@ export function WorkerProfessionalPage() {
           backTo={ROUTES.profile}
         />
         <Card as="section" padding="lg">
-          <WorkerProfessionalContent userId={user.id} />
+          <WorkerProfessionalContent userId={userId} />
         </Card>
         <Card padding="lg">
           <Section id="worker-availability" title="Disponibilidad y ubicación">
-            <WorkerAvailabilitySettings userId={user.id} />
+            {profile.data?.verificationStatus === 'verified' ? <WorkerAvailabilitySettings userId={userId} /> : (
+              <Alert tone="info">Podrás configurar tu zona y disponibilidad después de la aprobación.{' '}
+                <Link to={ROUTES.workerVerification} className="underline">Registro y verificación profesional</Link>
+              </Alert>
+            )}
           </Section>
         </Card>
       </div>

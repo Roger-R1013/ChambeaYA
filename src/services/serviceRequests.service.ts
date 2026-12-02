@@ -1,5 +1,5 @@
-import { toDataError } from '@/features/auth/utils/authErrors'
 import { requireSupabase } from '@/lib/supabase'
+import { securityError } from '@/services/professionalSecurity.service'
 import type {
   RequestAction, RequestRole, ServiceRequestDetail, ServiceRequestInput, ServiceRequestListItem,
 } from '@/types/serviceRequest'
@@ -21,7 +21,7 @@ const MESSAGES: Record<string, string> = {
 }
 
 function requestError(error: { message: string; code?: string }, fallback: string) {
-  return Object.hasOwn(MESSAGES, error.message) ? new Error(MESSAGES[error.message]) : toDataError(error, fallback)
+  return Object.hasOwn(MESSAGES, error.message) ? new Error(MESSAGES[error.message]) : securityError(error, fallback)
 }
 
 export const serviceRequests = {

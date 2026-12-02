@@ -16,16 +16,28 @@ interface VerificationMeta {
  */
 export const VERIFICATION_META: Record<VerificationStatus, VerificationMeta> = {
   unverified: {
-    label: 'Sin verificar',
-    description: 'Sube tu documento y una selfie para solicitar la revisión manual de tu identidad.',
+    label: 'Incompleto',
+    description: 'Completa tu registro profesional para solicitar una revisión.',
     tone: 'neutral',
     icon: CircleDashed,
   },
   pending: {
+    label: 'Pendiente de revisión',
+    description: 'Tu solicitud está en la bandeja del equipo de ChambeaYA!.',
+    tone: 'warning',
+    icon: Clock3,
+  },
+  in_review: {
     label: 'En revisión',
     description: 'Tus documentos están siendo revisados por el equipo de ChambeaYA!.',
     tone: 'warning',
     icon: Clock3,
+  },
+  corrections: {
+    label: 'Requiere correcciones',
+    description: 'Consulta las indicaciones del equipo y vuelve a enviar tu registro.',
+    tone: 'accent',
+    icon: FileWarning,
   },
   verified: {
     label: 'Verificado',
@@ -34,7 +46,7 @@ export const VERIFICATION_META: Record<VerificationStatus, VerificationMeta> = {
     icon: BadgeCheck,
   },
   rejected: {
-    label: 'Requiere corrección',
+    label: 'Rechazado',
     description: 'La revisión no fue aprobada. Reemplaza las imágenes necesarias y vuelve a enviar la solicitud.',
     tone: 'accent',
     icon: FileWarning,

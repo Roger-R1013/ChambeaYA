@@ -183,6 +183,7 @@ export function RequestWorkerPage() {
     <div className="container-app pt-6 md:pt-8">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
         <PageHeader title="Solicitar servicio" backTo={buildWorkerDetailPath(workerId, readCatalogReturn(search))} />
+        {user?.accountType === 'client' && <Alert tone="info"><strong>Contrata con seguridad.</strong> Evita transferencias anticipadas injustificadas. Conserva los acuerdos en ChambeaYA! y comprueba el código del servicio en persona.</Alert>}
         <Card padding="lg">
           {user?.accountType === 'client'
             ? <WorkerRequest key={`${user.id}:${workerId}`} workerId={workerId} />
