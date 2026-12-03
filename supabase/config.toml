@@ -1,0 +1,5 @@
+project_id = "chambeaya"
+
+[functions.open-review-file]
+# The handler validates the user's JWT through Auth and requires AAL2 in PostgreSQL.
+verify_jwt = false

@@ -27,7 +27,7 @@ interface DueObject {
 }
 
 const BATCH_SIZE = 100
-const ALLOWED_BUCKETS = new Set(['identity-documents', 'worker-certificates', 'security-evidence'])
+const ALLOWED_BUCKETS = new Set(['identity-documents', 'worker-certificates', 'security-evidence', 'worker-photo-review'])
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -64,8 +64,9 @@ Deno.serve(async (request) => {
   const rpc = (name: string, body: unknown) =>
     fetch(`${supabaseUrl}/rest/v1/rpc/${name}`, { method: 'POST', headers, body: JSON.stringify(body) })
 
-  const [dueResponse, evidenceResponse, locationsResponse] = await Promise.all([
+  const [dueResponse, evidenceResponse, locationsResponse, photosResponse] = await Promise.all([
     rpc('storage_objects_due_for_purge', {}), rpc('security_evidence_due', {}), rpc('purge_professional_locations', {}),
+    rpc('worker_photo_purge_due', {}),
   ])
   if (!dueResponse.ok) {
     console.error('purge: could not list due objects', dueResponse.status)
@@ -74,6 +75,7 @@ Deno.serve(async (request) => {
   const due = [
     ...(await dueResponse.json()) as DueObject[],
     ...(evidenceResponse.ok ? (await evidenceResponse.json()) as DueObject[] : []),
+    ...(photosResponse.ok ? (await photosResponse.json()) as DueObject[] : []),
   ].filter((item) => ALLOWED_BUCKETS.has(item.bucket_id))
 
   const byBucket = new Map<string, string[]>()
@@ -81,7 +83,7 @@ Deno.serve(async (request) => {
 
   const result = { due: due.length, filesRemoved: 0, rowsRemoved: 0,
     locationsRemoved: locationsResponse.ok ? Number(await locationsResponse.json()) || 0 : 0,
-    failedBatches: Number(!evidenceResponse.ok) + Number(!locationsResponse.ok) }
+    failedBatches: Number(!evidenceResponse.ok) + Number(!locationsResponse.ok) + Number(!photosResponse.ok) }
 
   for (const [bucket, paths] of byBucket) {
     const removed: string[] = []
@@ -101,7 +103,7 @@ Deno.serve(async (request) => {
     }
     result.filesRemoved += removed.length
 
-    if (removed.length > 0) {
+    if (removed.length > 0 && bucket !== 'worker-photo-review') {
       // Only rows whose file no longer exists are deleted (checked in SQL).
       const finalize = bucket === 'security-evidence'
         ? await rpc('finalize_security_evidence_purge', { p_paths: removed })

@@ -22,10 +22,18 @@ import { useWorkerProfile } from '@/features/profile/hooks/useProfileData'
 import { VERIFICATION_META } from '@/features/profile/verification'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { professionalSecurity } from '@/services/professionalSecurity.service'
+import { profileService } from '@/services/profile.service'
 import { verificationService } from '@/services/verification.service'
 import type { User } from '@/types/user'
 
 const STEPS = ['Datos y fotografía', 'Información profesional', 'Ubicación actual', 'Carnet de identidad', 'Captura facial', 'Revisión y envío']
+
+function PhotoSummary({ user }: { user: User }) {
+  const draft = useAsyncData(profileService.getPendingWorkerPhoto)
+  const photo = draft.status === 'loading' ? 'Comprobando foto…' : draft.status === 'error' ? 'No se pudo comprobar la foto' :
+    draft.data?.pending ? 'Foto guardada en privado para revisión' : user.avatarUrl ? 'Foto guardada' : 'Falta la foto'
+  return <li>Datos y fotografía · {user.firstName} {user.lastName} · {photo}</li>
+}
 
 function getPosition() {
   return new Promise<GeolocationPosition>((resolve, reject) => {
@@ -128,7 +136,7 @@ function Registration({ user }: { user: User }) {
           {step === 6 && <>
             <h2 className="text-heading text-ink">Comprueba tu expediente</h2>
             <ul className="space-y-2 text-label text-ink-muted">
-              <li>Datos y foto pública · {user.firstName} {user.lastName} · {user.avatarUrl ? 'Foto guardada' : 'Falta la foto'}</li>
+              <PhotoSummary user={user} />
               <li>Información profesional · {profile.data?.profession ?? 'Falta el oficio'} · {profile.data?.categoryIds.length ?? 0} categorías</li>
               <li>Carnet · {status.document_registered ? 'Número guardado' : 'Falta el número'} · {documents.data?.filter((item) => item.kind !== 'selfie').length ?? 0} de 2 imágenes</li>
               <li>Ubicación · {status.location_exception ? 'Excepción autorizada' : status.location ? 'Captura presentada' : 'Pendiente'}</li>

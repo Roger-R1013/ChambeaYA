@@ -25,6 +25,9 @@ export interface ProfessionalSecurityStatus {
 }
 
 const MESSAGES: Record<string, string> = {
+  worker_photo_unavailable: 'La foto propuesta ya no está disponible. Actualiza el expediente.',
+  worker_photo_review_required: 'Primero revisa y confirma que la foto muestra el rostro del trabajador y no es un documento.',
+  worker_photo_publication_in_progress: 'Hay una publicación en curso. Reintenta desde la revisión de la foto para completarla.',
   professional_profile_incomplete: 'Completa tus datos, foto pública, información profesional y categorías.',
   registration_location_required: 'Obtén una ubicación actual antes de enviar la solicitud.',
   registration_location_invalid: 'La ubicación no es válida o perdió vigencia. Vuelve a capturarla.',

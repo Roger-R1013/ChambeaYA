@@ -1,7 +1,6 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Circle, Polygon } from 'react-leaflet'
 import { Alert } from '@/components/ui/Alert'
-import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Checkbox } from '@/components/ui/Checkbox'
@@ -18,10 +17,12 @@ import { securityRpc } from '@/services/professionalSecurity.service'
 import type { GeoPoint } from '@/types/geo'
 import type { IdentityDocumentKind, VerificationStatus } from '@/types/profile'
 import { ReviewFileButton } from './ReviewActions'
+import { IdentityReviewViewer, type ReviewImage } from './IdentityReviewViewer'
 
 type QueueRow = { worker_id: string; name: string; status: VerificationStatus; case_id: string | null; submitted_at: string | null; suspended: boolean; alerts: number }
 type SecurityAlert = { id: string; kind: string; rule: string; level: string; details: { fence_id?: string; version?: number; check?: string; reason?: string }; created_at: string; resolved_at: string | null; resolution: string | null }
 type AuditRow = { action: string; reason: string | null; created_at: string }
+type AvatarProposal = { id: string; url: string | null; private_source: boolean; publishing: boolean }
 type CaseFile = {
   worker_id: string; case_id: string | null; status: VerificationStatus; note: string | null; name: string; email: string | null;
   phone: string | null; phone_verified: boolean; created_at: string; photo: string | null; profession: string | null; description: string | null;
@@ -46,7 +47,8 @@ const FILE_LABELS = { id_front: 'Anverso del carnet', id_back: 'Reverso del carn
 const ALERT_NAMES: Record<string, string> = { geofence: 'Zona de revisión especial', location_accuracy: 'Precisión insuficiente',
   document_duplicate: 'Posible documento duplicado', assistance: 'Solicitud de asistencia', service_code_attempts: 'Intentos repetidos de código',
   sensitive_change: 'Cambio de datos verificados', sensitive_review: 'Solicitud de revisión', outside_service_area: 'Ubicación fuera del área metropolitana' }
-const REVIEW_CHECKS = { photo: 'Foto pública y datos personales', document: 'Carnet y número declarado', face: 'Comparación visual o excepción autorizada',
+const REVIEW_CHECKS = { photo: 'Foto y datos personales', photo_appropriate: 'La foto de perfil muestra el rostro y está libre de carnets y otros documentos personales',
+  document: 'Carnet y número declarado', face: 'Comparación visual o excepción autorizada',
   professional: 'Información profesional', location: 'Ubicación, precisión o excepción autorizada' }
 const REPORT_STATUS: Record<string, string> = { received: 'Recibido', reviewing: 'En revisión', needs_info: 'Requiere información', resolved: 'Resuelto', dismissed: 'Desestimado' }
 const BIOMETRIC_STATUS: Record<string, string> = { in_progress: 'En proceso', completed: 'Completada', inconclusive: 'Inconclusa', technical_error: 'Error técnico' }
@@ -126,23 +128,33 @@ function ProfessionalCase({ worker, refreshKey, onReviewed }: { worker: string; 
   const load = useCallback(async (signal: AbortSignal) => {
     const [file, avatar] = await Promise.all([
       securityRpc<CaseFile | null>('admin_security_case', { p_worker: worker }, signal),
-      securityRpc<{ id: string; url: string } | null>('admin_pending_worker_avatar', { p_worker: worker }, signal),
+      securityRpc<AvatarProposal | null>('admin_pending_worker_avatar', { p_worker: worker }, signal),
     ])
     return file ? { ...file, avatar } : null
   }, [worker])
   const result = useAsyncData(load, { refreshKey })
   const [showMap, setShowMap] = useState(false)
+  const images = useMemo((): ReviewImage[] => {
+    const dossier = result.data
+    if (!dossier) return []
+    const proposal = dossier.avatar
+    const photo = { id: 'public', label: 'Foto pública actual', source: dossier.photo ? { url: dossier.photo } : undefined }
+    const identity = (['id_front', 'selfie', 'id_back'] as const).map((kind) => ({ id: kind, label: FILE_LABELS[kind],
+      source: dossier.case_id && dossier.files.includes(kind) ? { file: { workerId: worker, requestId: dossier.case_id, kind } } : undefined }))
+    if (!proposal) return [photo, ...identity]
+    const candidate: ReviewImage = { id: proposal.id, label: 'Foto de perfil propuesta',
+      source: proposal.private_source ? { file: { photoId: proposal.id } } : proposal.url ? { url: proposal.url } : undefined }
+    return dossier.photo ? [candidate, ...identity, photo] : [candidate, ...identity]
+  }, [result.data, worker])
   if (result.status === 'loading') return <LoadingState label="Cargando expediente privado…" />
   if (result.status === 'error' || !result.data) return <Alert>{result.error?.message ?? 'Expediente no disponible.'}</Alert>
   const data = result.data
   const caseId = data.case_id
   const last = data.locations[0]
   return <div className="grid gap-3 md:grid-cols-2">
-    <Card padding="lg" className="flex flex-col gap-2">
+    <Card padding="lg" className="flex min-w-0 flex-col gap-2">
       <h3 className="text-heading">{data.name} · {VERIFICATION_META[data.status].label}</h3>
-      <Avatar name={data.name} src={data.photo ?? undefined} size="lg" />
-      {data.avatar && <AvatarReview avatar={data.avatar} name={data.name} onReviewed={onReviewed} />}
-      <p className="text-label">{data.email ?? 'Correo sin registrar'} · {data.phone ?? 'Teléfono sin registrar'} · {data.phone_verified ? 'Confirmado' : 'Sin comprobar'}</p>
+      <p className="wrap-anywhere text-label">{data.email ?? 'Correo sin registrar'} · {data.phone ?? 'Teléfono sin registrar'} · {data.phone_verified ? 'Confirmado' : 'Sin comprobar'}</p>
       <p className="text-caption text-ink-muted">Alta {date(data.created_at)} · Envío {date(data.submitted_at)}</p>
       {data.note && <Alert tone="info">{data.note}</Alert>}
       <p className="text-label font-semibold">{data.profession ?? 'Profesión sin registrar'}</p>
@@ -159,15 +171,15 @@ function ProfessionalCase({ worker, refreshKey, onReviewed }: { worker: string; 
         ? `${data.biometric.provider} · ${BIOMETRIC_STATUS[data.biometric.status] ?? 'Pendiente'} · Prueba de vida ${biometricLabel(data.biometric.liveness)} · Comparación ${biometricLabel(data.biometric.face)}`
         : 'Prueba de vida y comparación automática pendientes de proveedor.'} Revisa visualmente el carnet, la captura privada y la foto pública.</p>
       {data.face_exception && <p className="text-caption">Excepción facial · {data.face_exception}</p>}
-      <div className="flex flex-wrap gap-2">
-        {caseId && data.files.map((kind) => <ReviewFileButton key={kind} label={FILE_LABELS[kind]}
-          getUrl={() => adminService.getFileUrl({ workerId: worker, requestId: caseId, kind })} />)}
-      </div>
       <h4 className="mt-2 text-label font-semibold">Certificados</h4>
       {data.certificates.length === 0 && <p className="text-caption text-ink-muted">Sin certificados presentados.</p>}
       {data.certificates.map((document) => <ReviewFileButton key={document.id} label={`${document.title} · ${VERIFICATION_META[document.status].label}`}
         getUrl={() => adminService.getFileUrl({ documentId: document.id })} />)}
     </Card>
+    <IdentityReviewViewer images={images} />
+    {data.avatar && <Card padding="lg" className="min-w-0 md:col-span-2">
+      <AvatarReview key={data.avatar.id} avatar={data.avatar} onReviewed={onReviewed} />
+    </Card>}
     <Card padding="lg" className="flex flex-col gap-3">
       <h3 className="text-heading">Ubicación de seguridad</h3>
       {data.location_exception && <Alert tone="info">Excepción autorizada · {data.location_exception}</Alert>}
@@ -188,7 +200,7 @@ function ProfessionalCase({ worker, refreshKey, onReviewed }: { worker: string; 
         {alert.resolved_at ? <p className="text-caption">Resuelta · {alert.resolution}</p> : <ActionForm label="Resolver alerta" onDone={onReviewed}
           submit={(note) => securityRpc<void>('admin_resolve_security_alert', { p_id: alert.id, p_reason: note })} />}
       </li>)}</ul>
-      {caseId && <CaseDecision key={caseId} data={data} caseId={caseId} onReviewed={onReviewed} />}
+      <CaseDecision key={caseId ?? worker} data={data} caseId={caseId} hasProposal={Boolean(data.avatar)} onReviewed={onReviewed} />
       {data.status === 'verified' && data.alerts.some((alert) => alert.kind === 'sensitive_review' && !alert.resolved_at) && (
         <ActionForm label="Reabrir revisión por cambios sensibles" onDone={onReviewed}
           submit={(note) => securityRpc<void>('admin_reopen_sensitive_review', { p_worker: worker, p_reason: note })} />
@@ -199,14 +211,28 @@ function ProfessionalCase({ worker, refreshKey, onReviewed }: { worker: string; 
   </div>
 }
 
-function AvatarReview({ avatar, name, onReviewed }: { avatar: { id: string; url: string }; name: string; onReviewed: () => void }) {
-  const [approve, setApprove] = useState(false)
-  return <div className="rounded-md border border-border p-3">
-    <p className="text-label font-semibold">Nueva foto propuesta</p>
-    <Avatar name={name} src={avatar.url} size="lg" />
-    <Checkbox label="Aprobar reemplazo" checked={approve} onChange={(e) => setApprove(e.target.checked)} />
-    <ActionForm label={approve ? 'Aprobar la nueva foto' : 'Rechazar la foto propuesta'} onDone={onReviewed} submit={(note) =>
-      securityRpc<void>('admin_review_worker_avatar', { p_id: avatar.id, p_approve: approve, p_reason: note })} />
+function AvatarReview({ avatar, onReviewed }: { avatar: AvatarProposal; onReviewed: () => void }) {
+  const [action, setAction] = useState(avatar.publishing ? 'approve' : '')
+  const [confirmed, setConfirmed] = useState(false)
+  const approve = action === 'approve'
+  return <div className="flex flex-col gap-2">
+    <h3 className="text-heading">Revisión de la foto de perfil propuesta</h3>
+    {avatar.publishing ? <Alert tone="info">La publicación quedó pendiente de confirmación. Revisa la imagen y vuelve a intentar.</Alert> :
+      <Select aria-label="Decisión sobre la foto" value={action} onChange={(event) => { setAction(event.target.value); setConfirmed(false) }}>
+        <option value="">Seleccionar decisión sobre la foto</option>
+        <option value="approve">Aprobar la foto para el perfil</option>
+        <option value="replace">Solicitar sustitución de la foto</option>
+      </Select>}
+    {approve && <Checkbox label="Comprobé que la foto muestra el rostro y está libre de documentos personales" checked={confirmed}
+      onChange={(event) => setConfirmed(event.target.checked)} />}
+    {action && <ActionForm key={action} label={approve ? 'Aprobar foto' : 'Solicitar sustitución'} onDone={onReviewed}
+      disabled={approve && !confirmed} submit={(note) => {
+        if (!avatar.private_source) return securityRpc<void>('admin_review_worker_avatar', {
+          p_id: avatar.id, p_approve: approve, p_reason: note, p_face_photo: confirmed,
+        })
+        if (approve) return adminService.publishWorkerPhoto(avatar.id, note)
+        return securityRpc<void>('admin_reject_private_worker_photo', { p_photo_id: avatar.id, p_reason: note })
+      }} />}
   </div>
 }
 
@@ -228,20 +254,23 @@ function ActionForm({ label, submit, onDone, disabled = false }: { label: string
   </form>
 }
 
-function CaseDecision({ data, caseId, onReviewed }: { data: CaseFile; caseId: string; onReviewed: () => void }) {
+function CaseDecision({ data, caseId, hasProposal, onReviewed }: { data: CaseFile; caseId: string | null; hasProposal: boolean; onReviewed: () => void }) {
   const [action, setAction] = useState('')
   const [checks, setChecks] = useState<Record<string, boolean>>({})
-  const review = data.status === 'pending' || data.status === 'in_review'
-  const choices = review ? { start: 'Iniciar revisión', corrections: 'Solicitar correcciones', reject: 'Rechazar', approve: 'Aprobar con revisión manual' }
-    : data.assistance_reason && !data.submitted_at ? { location_exception: 'Autorizar excepción de ubicación', face_exception: 'Autorizar alternativa facial' } : null
-  if (!choices) return null
+  const review = caseId && (data.status === 'pending' || data.status === 'in_review')
+  const choices: Record<string, string> = review ? { start: 'Iniciar revisión', corrections: 'Solicitar correcciones', reject: 'Rechazar', approve: 'Aprobar con revisión manual' }
+    : caseId && data.assistance_reason && !data.submitted_at ? { location_exception: 'Autorizar excepción de ubicación', face_exception: 'Autorizar alternativa facial' } : {}
+  if ((review || data.status === 'verified') && !hasProposal && data.photo) choices.replace_photo = 'Retirar la foto pública y solicitar sustitución'
+  if (!Object.keys(choices).length) return null
   return <><Select aria-label="Acción sobre expediente" value={action} onChange={(e) => setAction(e.target.value)}>
     <option value="">Seleccionar acción</option>{Object.entries(choices).map(([id, label]) => <option value={id} key={id}>{label}</option>)}
   </Select>
+    {action === 'approve' && hasProposal && <Alert tone="info">Revisa y aprueba la foto propuesta antes de aprobar el expediente.</Alert>}
+    {action === 'replace_photo' && data.status === 'verified' && <Alert tone="info">El perfil saldrá del directorio hasta que se vuelva a aprobar.</Alert>}
     {action === 'approve' && <fieldset className="flex flex-col gap-1"><legend className="text-label font-semibold">Comprobé manualmente</legend>
       {Object.entries(REVIEW_CHECKS).map(([id, label]) => <Checkbox key={id} label={label} checked={Boolean(checks[id])} onChange={(e) => setChecks({ ...checks, [id]: e.target.checked })} />)}
     </fieldset>}
-    {action && <ActionForm label="Registrar decisión" onDone={onReviewed} disabled={action === 'approve' && !Object.keys(REVIEW_CHECKS).every((id) => checks[id])}
+    {action && <ActionForm label="Registrar decisión" onDone={onReviewed} disabled={action === 'approve' && (hasProposal || !Object.keys(REVIEW_CHECKS).every((id) => checks[id]))}
       submit={(note) => securityRpc<void>('admin_professional_decision', { p_worker: data.worker_id, p_case: caseId, p_action: action, p_note: note, p_checks: checks })} />}
   </>
 }

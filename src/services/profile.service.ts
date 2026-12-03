@@ -47,6 +47,7 @@ const WORKER_COLUMNS =
 export const MAX_WORKER_CATEGORIES = 5
 
 const AVATAR_BUCKET = 'avatars'
+const WORKER_PHOTO_BUCKET = 'worker-photo-review'
 
 function normalizePhone(phone: string): string | null {
   const value = phone.replace(/[\s-]/g, '')
@@ -146,32 +147,34 @@ export const profileService = {
     return (data ?? []) as ServiceZone[]
   },
 
-  /**
-   * Uploads a new profile photo to the PUBLIC `avatars` bucket and links it to
-   * the profile. The image is re-encoded first (metadata such as GPS removed).
-   * Workers with an approval keep the current public photo until review.
-   */
-  async uploadAvatar(userId: string, file: File, previousUrl?: string): Promise<'updated' | 'staged'> {
+  getPendingWorkerPhoto(signal: AbortSignal) {
+    return securityRpc<{ pending: boolean; correction: string | null } | null>('my_pending_worker_photo', {}, signal)
+  },
+
+  async uploadAvatar(userId: string, file: File, previousUrl?: string, workerConfirmed = false): Promise<'updated' | 'staged'> {
     const invalid = validateUploadFile(file, IMAGE_MIME_TYPES)
     if (invalid) throw new Error(invalid)
 
     const client = requireSupabase()
     const image = await prepareImage(file, { maxDimension: 512, type: 'image/webp', quality: 0.85 })
+    if (workerConfirmed && image === file) throw new Error('No se pudo preparar la foto. Prueba con otra imagen JPG, PNG o WEBP.')
     const path = buildStoragePath(userId, 'avatar', image.type)
 
-    const upload = await client.storage
-      .from(AVATAR_BUCKET)
-      .upload(path, image, { contentType: image.type, cacheControl: '31536000', upsert: false })
+    const bucket = client.storage.from(workerConfirmed ? WORKER_PHOTO_BUCKET : AVATAR_BUCKET)
+    const upload = await bucket.upload(path, image, { contentType: image.type, cacheControl: workerConfirmed ? '0' : '31536000', upsert: false })
     if (upload.error) throw toDataError(upload.error, 'No se pudo subir la foto. Inténtalo de nuevo.')
 
-    const { data: urlData } = client.storage.from(AVATAR_BUCKET).getPublicUrl(path)
-    try {
-      const staged = await securityRpc<boolean>('stage_worker_public_avatar', { p_path: path, p_url: urlData.publicUrl })
-      if (staged) return 'staged'
-    } catch (cause) {
-      await client.storage.from(AVATAR_BUCKET).remove([path])
-      throw cause
+    if (workerConfirmed) {
+      try {
+        const review = await securityRpc<{ id: string; previous_path?: string }>('stage_private_worker_photo', { p_path: path, p_face_photo: true })
+        if (review.previous_path) await bucket.remove([review.previous_path]).catch(() => undefined)
+        return 'staged'
+      } catch (cause) {
+        await bucket.remove([path]).catch(() => undefined)
+        throw cause
+      }
     }
+    const { data: urlData } = bucket.getPublicUrl(path)
     const { data, error } = await client
       .from('profiles')
       .update({ avatar_url: urlData.publicUrl })

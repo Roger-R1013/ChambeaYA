@@ -1,4 +1,4 @@
--- Run as database owner on disposable PostgreSQL after 0020. All data is synthetic and rolled back.
+-- Run as database owner on disposable PostgreSQL after 0021. All data is synthetic and rolled back.
 begin;
 set local plpgsql.check_asserts = on;
 
@@ -25,8 +25,9 @@ declare
   outsider uuid := gen_random_uuid(); admin uuid := gen_random_uuid();
   request_id uuid := gen_random_uuid(); second_request uuid:=gen_random_uuid(); report_id uuid:=gen_random_uuid();
   request_offer uuid; submit_id uuid; other_submit uuid; fence uuid; flag uuid; code text; situation jsonb; proposal uuid;
+  initial_photo uuid; certificate_id uuid := gen_random_uuid(); initial_path text; replacement_path text; old_avatar text;
   capture_time timestamptz := clock_timestamp(); photos text[] := array['front.jpg','back.jpg','face.jpg']; file text;
-  checks jsonb := '{"photo":true,"document":true,"face":true,"professional":true,"location":true}';
+  checks jsonb := '{"photo":true,"photo_appropriate":true,"document":true,"face":true,"professional":true,"location":true}';
   path text := client::text||'/'||report_id::text||'/'||gen_random_uuid()::text||'.jpg';
 begin
   insert into auth.users(id,aud,role,email,raw_user_meta_data,raw_app_meta_data)
@@ -38,9 +39,12 @@ begin
   update public.worker_profiles set profession='Plomería',description='Instalación y reparación de tuberías de prueba.',
     experience_years=4,pricing_mode='quote' where id in(worker,other_worker);
   insert into public.worker_categories(worker_id,category_id) values(worker,'plumbing'),(other_worker,'plumbing');
-  insert into storage.objects(bucket_id,name) values('avatars',worker::text||'/avatar.jpg'),('avatars',other_worker::text||'/avatar.jpg');
-  update public.profiles set avatar_url='https://qa.invalid/storage/v1/object/public/avatars/'||id::text||'/avatar.jpg',phone='70000000'
-    where id in(worker,other_worker);
+  insert into storage.objects(bucket_id,name) values('avatars',other_worker::text||'/avatar.jpg'),('worker-certificates',worker::text||'/test.pdf');
+  insert into public.worker_certificates(id,worker_id,title,storage_path) values(certificate_id,worker,'Certificado sintético',worker::text||'/test.pdf');
+  update public.profiles set phone='70000000' where id in(worker,other_worker);
+  update public.profiles set avatar_url='https://qa.invalid/storage/v1/object/public/avatars/'||id::text||'/avatar.jpg' where id=other_worker;
+  initial_path := worker::text||'/avatar-'||gen_random_uuid()::text||'.webp';
+  replacement_path := worker::text||'/avatar-'||gen_random_uuid()::text||'.webp';
   for file in select unnest(photos) loop
     insert into storage.objects(bucket_id,name) values('identity-documents',worker::text||'/'||file),('identity-documents',other_worker::text||'/'||file);
   end loop;
@@ -51,6 +55,7 @@ begin
   assert not exists(select 1 from public.get_public_worker(worker)), 'Unapproved profile is private';
   perform pg_temp.expect('select * from public.registration_locations','42501');
   perform pg_temp.expect('select * from public.identity_documents','42501');
+  assert not exists(select 1 from storage.objects where bucket_id in ('identity-documents','worker-certificates','worker-photo-review'));
   reset role;
 
   perform pg_temp.assume(admin);
@@ -72,6 +77,17 @@ begin
   perform pg_temp.assume(worker);
   assert not public.is_admin(), 'Worker does not have reviewers authority';
   perform pg_temp.expect('select * from public.security_settings','42501');
+  perform pg_temp.expect(format('insert into storage.objects(bucket_id,name) values(''avatars'',%L)',initial_path),'42501');
+  perform pg_temp.expect(format('update public.profiles set avatar_url=%L where id=%L','https://qa.invalid/storage/v1/object/public/avatars/'||initial_path,worker),'42501');
+  insert into storage.objects(bucket_id,name) values('worker-photo-review',initial_path);
+  perform pg_temp.expect(format('select public.stage_private_worker_photo(%L,false)',initial_path),'42501');
+  initial_photo := (public.stage_private_worker_photo(initial_path,true)->>'id')::uuid;
+  assert public.my_pending_worker_photo()->>'pending'='true';
+  assert exists(select 1 from storage.objects where bucket_id='worker-photo-review' and name=initial_path);
+  assert not exists(select 1 from storage.objects where bucket_id='identity-documents' and name like other_worker::text||'/%');
+  assert exists(select 1 from storage.objects where bucket_id='identity-documents' and name like worker::text||'/%');
+  assert exists(select 1 from storage.objects where bucket_id='worker-certificates' and name like worker::text||'/%');
+  perform pg_temp.expect(format('select public.security_worker_photo_file(%L,%L)',admin,initial_photo),'42501');
   perform pg_temp.expect(format('update public.worker_profiles set verification_status=''verified'' where id=%L',worker),'42501');
   perform pg_temp.expect(format('update public.worker_profiles set availability_status=''available'' where id=%L',worker),'42501');
   perform pg_temp.expect(format('update public.worker_profiles set service_zone_id=''centro'' where id=%L',worker),'42501');
@@ -98,6 +114,8 @@ begin
   perform pg_temp.expect(format('delete from public.worker_categories where worker_id=%L',worker),'42501');
   reset role;
   select verification_request_id into submit_id from public.worker_profiles where id=worker;
+  assert (select s.photo_review_id=initial_photo and s.photo_url is null from public.professional_submissions s where s.id=submit_id);
+  assert (select avatar_url is null from public.profiles where id=worker);
   assert (select count(*)=2 from public.registration_locations where worker_id=worker), 'Original history and retry unchanged';
   assert (select count(*)=2 from public.security_alerts where worker_id=worker and kind='geofence' and details->>'check'='inside'), 'Both active fences match';
   assert (select count(*)=2 from public.security_alerts where worker_id=worker and kind='geofence' and details->>'check'='uncertain'), 'Accuracy creates uncertainty';
@@ -107,15 +125,37 @@ begin
   assert situation->>'case_id'=submit_id::text and jsonb_array_length(situation->'locations')=2,'Admin record includes private location history';
   assert situation->>'document_last_four'='78LP', 'Protected number projection';
   assert not situation ? 'document_fingerprint', 'Fingerprint not delivered to UI';
+  assert (public.admin_pending_worker_avatar(worker)->>'id')::uuid=initial_photo;
+  perform pg_temp.expect(format('select public.prepare_worker_photo_publication(%L,%L,%L)',admin,initial_photo,'Prueba sintética'),'42501');
   perform public.admin_professional_decision(worker,submit_id,'start',null);
   perform pg_temp.expect(format('select public.admin_professional_decision(%L,%L,''approve'',''Revisión de prueba'',%L)',worker,submit_id,checks),'22023');
   for flag in select (item->>'id')::uuid from jsonb_array_elements(situation->'alerts') item loop
     perform public.admin_resolve_security_alert(flag,'Evidencia geográfica revisada en prueba local');
   end loop;
+  perform pg_temp.expect(format('select public.admin_professional_decision(%L,%L,''approve'',''Foto pendiente'',%L)',worker,submit_id,checks),'22023');
+  reset role;
+  set local role service_role;
+  assert (select count(*)=3 from unnest(array['id_front','id_back','selfie']::public.identity_document_kind[]) k
+    cross join lateral public.security_review_file(admin,p_worker_id=>worker,p_request_id=>submit_id,p_kind=>k));
+  assert not exists(select 1 from public.security_review_file(admin,p_worker_id=>other_worker,p_request_id=>submit_id,p_kind=>'id_front'));
+  assert exists(select 1 from public.security_review_file(admin,p_document_id=>certificate_id) where bucket_id='worker-certificates');
+  assert exists(select 1 from public.security_worker_photo_file(admin,initial_photo) where bucket_id='worker-photo-review' and object_name=initial_path);
+  perform pg_temp.expect(format('select public.security_review_file(%L,p_document_id=>%L)',client,certificate_id),'42501');
+  situation := public.prepare_worker_photo_publication(admin,initial_photo,'Rostro comprobado con datos de prueba');
+  old_avatar := 'https://qa.invalid/storage/v1/object/public/avatars/'||(situation->>'destination');
+  perform pg_temp.expect(format('select public.finish_worker_photo_publication(%L,%L,%L)',admin,initial_photo,old_avatar),'22023');
+  insert into storage.objects(bucket_id,name) values('avatars',situation->>'destination');
+  perform public.finish_worker_photo_publication(admin,initial_photo,old_avatar);
+  assert public.prepare_worker_photo_publication(admin,initial_photo,'Reintento sintético') @> '{"published":true}';
+  reset role;
+  perform pg_temp.assume(admin,'aal2');
+  perform pg_temp.expect(format('select public.admin_professional_decision(%L,%L,''approve'',''Falta comprobación'',%L)',worker,submit_id,checks-'photo_appropriate'),'22023');
   perform public.admin_professional_decision(worker,submit_id,'approve','Comprobaciones manuales realizadas en prueba',checks);
   reset role;
 
   perform pg_temp.assume(other_worker);
+  assert not exists(select 1 from storage.objects where bucket_id='worker-photo-review' and name=initial_path);
+  assert not exists(select 1 from storage.objects where bucket_id='worker-certificates' and name like worker::text||'/%');
   perform public.save_professional_identity_number('12345678-LP');
   perform public.save_private_identity_attachment('id_front',other_worker||'/front.jpg');
   perform public.save_private_identity_attachment('id_back',other_worker||'/back.jpg');
@@ -130,6 +170,8 @@ begin
   perform pg_temp.assume(admin,'aal2');
   perform public.admin_resolve_security_alert(flag,'Possible duplicate reviewed in test');
   perform pg_temp.expect(format('select public.admin_professional_decision(%L,%L,''approve'',''Revisión de prueba'',%L)',other_worker,other_submit,checks),'23505');
+  perform public.admin_professional_decision(other_worker,other_submit,'replace_photo','Sustituir la foto por un retrato.',checks);
+  assert public.admin_security_case(other_worker)->'photo'='null'::jsonb;
   reset role;
 
   perform pg_temp.assume(worker);
@@ -140,14 +182,18 @@ begin
   reset role;
   assert (select count(*)=2 and min(lat)=-17.78 and max(lat)=-17.78 from public.registration_locations where worker_id=worker),'Changing coverage preserves security coordinates';
 
-  insert into storage.objects(bucket_id,name) values('avatars',worker::text||'/new.jpg');
   perform pg_temp.assume(worker);
-  assert public.stage_worker_public_avatar(worker::text||'/new.jpg','https://qa.invalid/storage/v1/object/public/avatars/'||worker::text||'/new.jpg');
-  assert (select avatar_url like '%/avatar.jpg' from public.get_public_worker(worker)), 'Current public photo remains while reviewing';
+  insert into storage.objects(bucket_id,name) values('worker-photo-review',replacement_path);
+  proposal := (public.stage_private_worker_photo(replacement_path,true)->>'id')::uuid;
+  assert (select avatar_url=old_avatar from public.get_public_worker(worker)), 'Current public photo remains while reviewing';
   reset role;
   perform pg_temp.assume(admin,'aal2');
-  proposal := (public.admin_pending_worker_avatar(worker)->>'id')::uuid;
-  perform public.admin_review_worker_avatar(proposal,true,'Comparación visual revisada en prueba');
+  assert proposal=(public.admin_pending_worker_avatar(worker)->>'id')::uuid;
+  perform public.admin_reject_private_worker_photo(proposal,'Usar otro retrato en la prueba');
+  reset role;
+  perform pg_temp.assume(worker);
+  assert public.my_pending_worker_photo()->>'correction'='Usar otro retrato en la prueba';
+  assert (select avatar_url=old_avatar from public.get_public_worker(worker)), 'Current public photo remains after replacement request';
   reset role;
 
   perform pg_temp.assume(client);
@@ -215,14 +261,28 @@ begin
   perform public.admin_preserve_report_evidence(report_id,true,'Retención de prueba justificada');
   perform public.admin_set_security_suspension(worker,true,'Suspensión administrativa de prueba');
   reset role;
+  set local role service_role;
+  assert exists(select 1 from public.security_report_file(admin,report_id) where bucket_id='security-evidence' and object_name=path);
+  assert not exists(select 1 from public.security_report_file(admin,gen_random_uuid()));
+  reset role;
   perform pg_temp.assume(client);
   assert not exists(select 1 from public.get_public_worker(worker)),'Suspended workers are private';
+  assert not exists(select 1 from storage.objects where bucket_id in ('identity-documents','worker-certificates','worker-photo-review'));
   assert public.get_service_request(request_id) is not null,'Completed history remains available';
   perform pg_temp.expect('delete from public.security_audit','42501');
   reset role;
   assert (select count(*)=1 from public.security_audit a where a.resource_id=request_id and a.action='service_presence_confirmed'),'Single audited start';
   assert (select count(*)=1 from public.security_audit a where a.resource_id=report_id and a.action='report_received'),'Single audited report';
+  assert (select count(*)=1 from public.security_audit a where a.resource_id=report_id and a.action='report_evidence_accessed');
+  assert (select count(*)=3 from public.security_audit a where a.resource_id=submit_id and a.action='review_file_accessed');
   assert not exists(select 1 from public.security_evidence_due() where object_name=path),'New or held evidence excluded from purge';
+  perform pg_temp.assume(admin,'aal2');
+  perform public.admin_set_security_suspension(worker,false,'Fin de suspensión sintética');
+  assert exists(select 1 from public.get_public_worker(worker));
+  perform public.admin_professional_decision(worker,submit_id,'replace_photo','Solicitar un nuevo retrato de prueba',checks);
+  assert not exists(select 1 from public.get_public_worker(worker));
+  assert public.admin_security_case(worker)->'photo'='null'::jsonb;
+  reset role;
 end;
 $$;
 

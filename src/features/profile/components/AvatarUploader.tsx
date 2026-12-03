@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Camera, Trash2 } from 'lucide-react'
 import { Alert } from '@/components/ui/Alert'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
+import { Checkbox } from '@/components/ui/Checkbox'
 import { useAuth } from '@/features/auth/hooks/useAuth'
+import { useAsyncData } from '@/hooks/useAsyncData'
 import { profileService } from '@/services/profile.service'
 import type { User } from '@/types/user'
 import { IMAGE_MIME_TYPES, validateUploadFile } from '@/utils/files'
@@ -11,18 +13,19 @@ import { getFullName } from '@/utils/format'
 
 type Status = { kind: 'idle' } | { kind: 'busy'; action: 'upload' | 'remove' } | { kind: 'error'; message: string } | { kind: 'success'; message: string }
 
-/**
- * Profile photo editor. The photo is PUBLIC (it identifies the worker in the
- * directory), so the copy reminds users not to upload documents here.
- */
 export function AvatarUploader({ user }: { user: User }) {
   const { refreshProfile } = useAuth()
   const inputRef = useRef<HTMLInputElement>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [pending, setPending] = useState<File | null>(null)
+  const [confirmed, setConfirmed] = useState(false)
+  const [photoRevision, setPhotoRevision] = useState(0)
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const fullName = getFullName(user)
+  const worker = user.accountType === 'worker'
+  const loadDraft = useCallback((signal: AbortSignal) => worker ? profileService.getPendingWorkerPhoto(signal) : Promise.resolve(null), [worker])
+  const draft = useAsyncData(loadDraft, { refreshKey: photoRevision })
   const isBusy = status.kind === 'busy'
 
   // Release the local preview URL when it changes or the component unmounts.
@@ -43,7 +46,8 @@ export function AvatarUploader({ user }: { user: User }) {
     }
 
     setPreview(URL.createObjectURL(file))
-    if (user.accountType === 'worker') {
+    if (worker) {
+      setConfirmed(false)
       setPending(file)
       setStatus({ kind: 'idle' })
       return
@@ -52,16 +56,19 @@ export function AvatarUploader({ user }: { user: User }) {
   }
 
   async function savePhoto(file: File) {
+    if (worker && !confirmed) return
     setStatus({ kind: 'busy', action: 'upload' })
     try {
-      const result = await profileService.uploadAvatar(user.id, file, user.avatarUrl)
+      const result = await profileService.uploadAvatar(user.id, file, user.avatarUrl, worker && confirmed)
       await refreshProfile()
-      setStatus({ kind: 'success', message: result === 'staged' ? 'Cambio enviado a revisión. Tu foto aprobada se mantiene visible.' : 'Tu foto de perfil se actualizó correctamente.' })
+      if (result === 'staged') setPhotoRevision((revision) => revision + 1)
+      setStatus({ kind: 'success', message: result === 'staged' ? 'Foto guardada en privado para revisión.' : 'Tu foto de perfil se actualizó correctamente.' })
     } catch (error) {
       setStatus({ kind: 'error', message: error instanceof Error ? error.message : 'No se pudo subir la foto.' })
     } finally {
       setPreview(null)
       setPending(null)
+      setConfirmed(false)
     }
   }
 
@@ -115,7 +122,7 @@ export function AvatarUploader({ user }: { user: User }) {
             >
               {user.avatarUrl ? 'Cambiar foto' : 'Subir foto'}
             </Button>
-            {user.accountType === 'worker' && <>
+            {worker && <>
               <input ref={cameraRef} type="file" accept={IMAGE_MIME_TYPES.join(',')} capture="user" className="sr-only"
                 onChange={handleFile} disabled={isBusy} tabIndex={-1} aria-hidden />
               <Button variant="outline" onClick={() => cameraRef.current?.click()} disabled={isBusy}>Tomar foto</Button>
@@ -133,14 +140,20 @@ export function AvatarUploader({ user }: { user: User }) {
               </Button>
             )}
           </div>
-          {pending && <div className="flex flex-wrap gap-2">
-            <Button size="sm" isLoading={isBusy} onClick={() => savePhoto(pending)}>Confirmar foto</Button>
-            <Button size="sm" variant="ghost" disabled={isBusy} onClick={() => { setPending(null); setPreview(null) }}>Cancelar</Button>
-          </div>}
           <p className="text-caption text-ink-subtle">
-            JPG, PNG o WEBP de hasta 5 MB. Esta foto es pública: no subas documentos de identidad aquí. Eliminamos los
-            datos de ubicación de la imagen antes de guardarla.
+            JPG, PNG o WEBP de hasta 5 MB. Elige una foto con tu rostro visible. Evita carnets, credenciales u otros documentos personales.
+            {worker ? ' Guardaremos tu foto en privado hasta que se apruebe para el perfil público.' : ' La foto se verá en tu perfil.'}
           </p>
+          {pending && <div className="flex flex-col gap-2">
+            <Checkbox checked={confirmed} disabled={isBusy} onChange={(event) => setConfirmed(event.target.checked)}
+              label="Confirmo que la foto muestra mi rostro y está libre de documentos personales." />
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" disabled={!confirmed} isLoading={isBusy} onClick={() => savePhoto(pending)}>Guardar para revisión</Button>
+              <Button size="sm" variant="ghost" disabled={isBusy} onClick={() => { setPending(null); setPreview(null); setConfirmed(false) }}>Cancelar</Button>
+            </div>
+          </div>}
+          {draft.data?.pending && <p className="text-caption text-ink-muted">Tienes una foto guardada en privado para revisión.{user.avatarUrl && ' Tu foto actual sigue visible.'}</p>}
+          {draft.data?.correction && <Alert tone="info">El equipo solicitó otra foto. {draft.data.correction}</Alert>}
         </div>
       </div>
 
