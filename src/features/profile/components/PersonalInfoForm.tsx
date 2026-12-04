@@ -20,7 +20,7 @@ export function PersonalInfoForm({ user }: { user: User }) {
     onSubmit: async (values) => {
       setSaved(false)
       await profileService.updatePersonalInfo(user.id, values)
-      // Re-read from the database so the whole app shows the persisted values.
+      // Consulta de nuevo la base de datos para que la aplicación muestre los valores guardados.
       await refreshProfile()
       setSaved(true)
     },

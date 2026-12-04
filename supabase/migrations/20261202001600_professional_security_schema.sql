@@ -39,8 +39,8 @@ create unique index professional_submissions_draft_idx on public.professional_su
 create unique index professional_submissions_approved_document_idx on public.professional_submissions(document_fingerprint) where approved_at is not null;
 create index professional_submissions_document_idx on public.professional_submissions(document_fingerprint) where document_fingerprint is not null;
 
--- A provider integration may add authenticated, idempotent events to this contract.
--- Manual capture never creates or updates a provider result.
+-- Una integración con un proveedor puede incorporar eventos autenticados e idempotentes a este contrato.
+-- La captura manual nunca crea ni actualiza un resultado del proveedor.
 create table public.professional_biometric_checks (
   submission_id uuid primary key references public.professional_submissions(id) on delete cascade,
   provider text not null,

@@ -1,12 +1,12 @@
-/** WGS84 coordinate pair, compatible with MapLibre ([lng, lat]) via `toLngLat`. */
+/** Par de coordenadas WGS84, compatible con MapLibre ([lng, lat]) mediante `toLngLat`. */
 export interface GeoPoint {
   lat: number
   lng: number
 }
 
 /**
- * Snapshot of a device position. Mirrors the Geolocation API shape so the
- * future real-time tracking module can persist/stream it without mapping.
+ * Lectura puntual de la posición del dispositivo. Reproduce la estructura de la API
+ * de geolocalización para que el futuro módulo de seguimiento pueda guardarla o transmitirla sin convertirla.
  */
 export interface GeoPosition extends GeoPoint {
   accuracy?: number

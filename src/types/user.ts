@@ -27,15 +27,15 @@ export interface RegisterPayload {
   password: string
   returnPath?: string
   /**
-   * Optional. The current UI flow picks it AFTER sign-up (onboarding screen ->
-   * `set_account_type` RPC). If sent, it is validated again by the database trigger.
+   * Opcional. En el flujo actual se elige después del registro inicial
+   * (pantalla de selección -> RPC `set_account_type`). Si se envía, el disparador de la base de datos lo vuelve a validar.
    */
   accountType?: AccountType
 }
 
 /**
- * Sign-up outcome. When email confirmation is enabled in Supabase there is no
- * session yet: the user must open the link sent to their inbox.
+ * Resultado del registro. Si Supabase tiene activada la confirmación de correo,
+ * el usuario debe abrir el enlace recibido para poder iniciar sesión.
  */
 export type RegisterResult =
   | { status: 'signed_in'; user: User }

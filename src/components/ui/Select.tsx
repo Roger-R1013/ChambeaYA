@@ -8,7 +8,7 @@ export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement
   ref?: Ref<HTMLSelectElement>
 }
 
-/** Native <select> with the same look as <Input> (accessible and mobile friendly). */
+/** Control nativo <select> con el mismo aspecto que <Input>, accesible y adecuado para móviles. */
 export function Select({ leftIcon: LeftIcon, invalid = false, className, ref, children, ...rest }: SelectProps) {
   return (
     <div className="relative">

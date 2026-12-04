@@ -36,7 +36,7 @@ export function requestMoney(amount: number) {
   return formatMoney({ amount, currency: 'BOB' })
 }
 
-/** Accepts a decimal comma or point, with no thousands separators. */
+/** Acepta coma o punto decimal, sin separadores de miles. */
 export function parseRequestPrice(value: string): number | null {
   const text = value.trim()
   if (!/^\d{1,10}(?:[.,]\d{1,2})?$/.test(text)) return null

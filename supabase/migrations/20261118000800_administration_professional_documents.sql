@@ -1,6 +1,6 @@
--- ChambeaYA! - 0008: professional evidence and manual administration.
--- Apply after 0001-0007. Administrator membership is assigned separately by
--- the project owner. Existing certificates and private objects are retained.
+-- ChambeaYA! - 0008: documentación profesional y administración manual.
+-- Aplicar después de 0001-0007. La pertenencia al grupo de administradores la asigna
+-- el propietario del proyecto por separado. Se conservan los certificados y objetos privados existentes.
 begin;
 
 create type public.professional_document_kind as enum (
@@ -8,7 +8,7 @@ create type public.professional_document_kind as enum (
   'employer_recommendation', 'company_employment_certificate'
 );
 
--- NULL represents documents created before the type was collected.
+-- NULL representa documentos creados antes de registrar su tipo.
 alter table public.worker_certificates add column document_kind public.professional_document_kind;
 grant insert (document_kind) on public.worker_certificates to authenticated;
 
@@ -40,7 +40,7 @@ begin
 end;
 $$;
 
--- The audit survives withdrawal of a certificate. It stores no private path.
+-- El registro de auditoría se conserva al retirar un certificado y excluye las rutas privadas.
 create table public.professional_document_reviews (
   document_id uuid primary key,
   worker_id uuid not null,
@@ -62,8 +62,8 @@ create index professional_document_reviews_date_idx
 create index worker_profiles_pending_identity_idx
   on public.worker_profiles (verification_submitted_at, id) where verification_status = 'pending';
 
--- The application unlinks a document before deleting its object. Keep
--- referenced objects immutable for review; the existing purge uses service_role.
+-- La aplicación desvincula el documento antes de eliminar el objeto. Mantener
+-- inmutables durante la revisión los objetos referenciados. La purga existente usa service_role.
 alter policy "worker-certificates: owner can delete own files"
   on storage.objects using (
     bucket_id = 'worker-certificates'
@@ -79,7 +79,7 @@ alter policy "identity-documents: worker can delete while editable"
     and not exists (select 1 from public.identity_documents d where d.storage_path = objects.name)
   );
 
--- Keep the 0006 owner-visible audit and give each submission its own ID.
+-- Conserva el registro de auditoría de 0006 visible para el titular y asigna un ID a cada envío.
 alter table public.worker_profiles add column verification_request_id uuid not null default gen_random_uuid();
 alter table public.identity_verification_events add column reviewer_id uuid;
 
@@ -122,7 +122,7 @@ begin
 end;
 $$;
 
--- Identity pointer mutations and submission serialize on the worker row.
+-- Los cambios de referencias a documentos de identidad y el envío a revisión se serializan sobre la fila del trabajador.
 create function public.lock_editable_identity_document()
 returns trigger
 language plpgsql
@@ -361,9 +361,9 @@ begin
 end;
 $$;
 
--- Only the Edge Function can resolve private paths, after validating the
--- user's token with Auth. Identity files are accessible only for a pending
--- request with the exact request ID shown to the reviewer.
+-- Solo la Edge Function puede resolver rutas privadas después de validar el
+-- token del usuario con Auth. Los archivos de identidad solo se pueden abrir
+-- si la solicitud está pendiente y tiene el mismo ID que se mostró al revisor.
 create function public.admin_review_file(
   p_reviewer uuid, p_document_id uuid default null, p_worker_id uuid default null,
   p_request_id uuid default null, p_kind public.identity_document_kind default null

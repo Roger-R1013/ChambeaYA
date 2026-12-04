@@ -1,17 +1,17 @@
 // =============================================================================
-// ChambeaYA! - Phase 3 integration test against the REAL Supabase project.
+// ChambeaYA! - Prueba de integración de la fase 3 contra el proyecto real de Supabase.
 //
-// Uses ONLY the public key from .env and a real TEST worker account whose
-// credentials live in .env.test.local (git-ignored):
+// Utiliza únicamente la clave pública de .env y una cuenta real de trabajador para pruebas,
+// cuyas credenciales se guardan en .env.test.local (ignorado por Git):
 //   TEST_WORKER_EMAIL=...
 //   TEST_WORKER_PASSWORD=...
-// Never prints credentials, tokens or private paths.
+// Nunca imprime credenciales, tokens ni rutas privadas.
 //
-// Run:  node scripts/phase3-integration.mjs
-// Re-runnable. Identity flow:
-//   unverified/rejected -> uploads 3 images, checks locks, submits (-> pending)
-//   pending             -> checks that everything is locked
-//   rejected            -> also checks that the reviewer note is visible
+// Ejecutar:  node scripts/phase3-integration.mjs
+// Puede ejecutarse más de una vez. Flujo de identidad:
+//   unverified/rejected -> carga 3 imágenes, comprueba los bloqueos y envía a revisión (-> pending)
+//   pending             -> comprueba que todo esté bloqueado
+//   rejected            -> comprueba también que se vea la nota de revisión
 // =============================================================================
 import { readFileSync, existsSync } from 'node:fs'
 import { createClient } from '@supabase/supabase-js'
@@ -73,7 +73,7 @@ const mustRows = (result, count = 1) => {
   return data
 }
 
-// Minimal valid files (bytes only, generated in memory).
+// Archivos válidos mínimos (solo bytes, generados en memoria).
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
@@ -92,7 +92,7 @@ if (profile.account_type !== 'worker') {
   process.exit(2)
 }
 
-// ---------------------------------------------------------------- A. Personal
+// ---------------------------------------------------------------- A. Datos personales
 await expectOk('A', 'guardar nombre, apellido y teléfono', async () => {
   mustRows(await db.from('profiles').update({ first_name: 'Prueba', last_name: 'Integración', phone: '76543210' }).eq('id', uid).select('id'))
   const back = must(await db.from('profiles').select('first_name, last_name, phone').eq('id', uid).single())
@@ -104,7 +104,7 @@ await expectOk('A', 'restaurar datos originales', async () =>
   mustRows(await db.from('profiles').update({ first_name: profile.first_name, last_name: profile.last_name, phone: profile.phone }).eq('id', uid).select('id')),
 )
 
-// ----------------------------------------------------- B. Professional profile
+// ----------------------------------------------------- B. Perfil profesional
 const zones = await expectOk('B', 'leer zonas de trabajo', async () => {
   const data = must(await db.from('service_zones').select('id').eq('is_active', true))
   if (data.length === 0) throw new Error('sin zonas')
@@ -142,7 +142,7 @@ await expectFail('B', 'rechaza precio con modo "a cotizar"', async () =>
 await expectFail('B', 'no permite cambiar verification_status', async () =>
   must(await db.from('worker_profiles').update({ verification_status: 'verified' }).eq('id', uid)), /verification_status|permission/i)
 
-// -------------------------------------------------------------- C. Avatar
+// -------------------------------------------------------------- C. Foto de perfil
 const avatarPath = `${uid}/avatar-${rid()}.png`
 await expectOk('C', 'subir foto a su carpeta', async () => must(await db.storage.from('avatars').upload(avatarPath, PNG, { contentType: 'image/png' })))
 const avatarUrl = db.storage.from('avatars').getPublicUrl(avatarPath).data.publicUrl
@@ -164,7 +164,7 @@ await expectOk('C', 'restaurar foto original y borrar la de prueba', async () =>
   must(await db.storage.from('avatars').remove([avatarPath]))
 })
 
-// ---------------------------------------------------------- D. Certificates
+// ---------------------------------------------------------- D. Certificados
 const certPath = `${uid}/certificate-${rid()}.pdf`
 let certId
 await expectOk('D', 'subir certificado PDF al bucket privado', async () =>
@@ -196,7 +196,7 @@ await expectOk('D', 'eliminar certificado y su archivo', async () => {
   must(await db.storage.from('worker-certificates').remove([certPath]))
 })
 
-// --------------------------------------------------------- E. Identity
+// --------------------------------------------------------- E. Identidad
 await expectFail('E', 'funciones de purga NO ejecutables por usuarios', async () => must(await db.rpc('storage_objects_due_for_purge')), /permission|not find|42501/i)
 await expectFail('E', 'finalize_storage_purge NO ejecutable por usuarios', async () =>
   must(await db.rpc('finalize_storage_purge', { p_bucket: 'identity-documents', p_paths: [] })), /permission|not find|42501/i)

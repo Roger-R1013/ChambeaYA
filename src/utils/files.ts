@@ -1,7 +1,7 @@
 /* --------------------------------------------------------------------------
-   Client-side file checks and image preparation for uploads.
-   The Storage buckets enforce size and MIME type again (migrations 0004/0005);
-   these checks only give the user an immediate, clear message.
+   Validaciones en el navegador y preparación de imágenes para la carga.
+   Los buckets de Storage vuelven a verificar el tamaño y el tipo MIME (migraciones 0004/0005).
+   Estas comprobaciones permiten mostrar un mensaje claro e inmediato.
    -------------------------------------------------------------------------- */
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -16,7 +16,7 @@ const EXTENSION_BY_MIME: Record<string, string> = {
   'application/pdf': 'pdf',
 }
 
-/** Returns a Spanish error message, or undefined when the file is acceptable. */
+/** Devuelve un mensaje de error en español o undefined si el archivo es válido. */
 export function validateUploadFile(file: File, allowed: readonly string[]): string | undefined {
   if (!allowed.includes(file.type)) {
     return allowed.includes('application/pdf')
@@ -29,8 +29,8 @@ export function validateUploadFile(file: File, allowed: readonly string[]): stri
 }
 
 /**
- * Builds `<ownerId>/<prefix>-<random>.<ext>`. The extension comes from the MIME
- * type, never from the user's file name, so names cannot inject paths.
+ * Genera `<ownerId>/<prefix>-<random>.<ext>`. La extensión se obtiene del tipo MIME.
+ * Ignorar el nombre del archivo aportado por el usuario evita que este introduzca rutas.
  */
 export function buildStoragePath(ownerId: string, prefix: string, mimeType: string): string {
   const extension = EXTENSION_BY_MIME[mimeType] ?? 'bin'
@@ -38,16 +38,16 @@ export function buildStoragePath(ownerId: string, prefix: string, mimeType: stri
 }
 
 export interface PrepareImageOptions {
-  /** Longest side in pixels after resizing. */
+  /** Lado mayor medido en píxeles después del redimensionamiento. */
   maxDimension: number
   type: 'image/jpeg' | 'image/webp'
   quality: number
 }
 
 /**
- * Re-encodes an image through a canvas: applies EXIF orientation, limits its
- * size and DROPS ALL METADATA (including GPS location) before upload.
- * Falls back to the original file if the browser cannot decode it.
+ * Vuelve a codificar la imagen con un lienzo, aplica la orientación EXIF,
+ * limita sus dimensiones y retira los metadatos, incluida la ubicación GPS.
+ * Si el navegador no puede decodificar la imagen, devuelve el archivo original.
  */
 export async function prepareImage(file: File, { maxDimension, type, quality }: PrepareImageOptions): Promise<File> {
   if (!file.type.startsWith('image/')) return file
@@ -72,7 +72,7 @@ export async function prepareImage(file: File, { maxDimension, type, quality }: 
     return file
   }
   if (type === 'image/jpeg') {
-    // JPEG has no transparency: paint a white background first.
+    // JPEG no admite transparencia, así que primero se pinta un fondo blanco.
     context.fillStyle = '#ffffff'
     context.fillRect(0, 0, width, height)
   }
@@ -81,7 +81,7 @@ export async function prepareImage(file: File, { maxDimension, type, quality }: 
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality))
   if (!blob || blob.type !== type) {
-    // Browser lacks the encoder (e.g. old Safari and WEBP): retry as JPEG.
+    // Si el navegador carece del codificador, por ejemplo, Safari antiguo con WEBP, vuelve a intentarlo con JPEG.
     if (type !== 'image/jpeg') return prepareImage(file, { maxDimension, type: 'image/jpeg', quality })
     return file
   }

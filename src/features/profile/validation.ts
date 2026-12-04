@@ -5,8 +5,8 @@ import type { User } from '@/types/user'
 import type { WorkerAvailability } from '@/types/worker'
 import { isPersonName, isPhone } from '@/utils/validators'
 
-/* Rules mirror the CHECK constraints of migrations 0001 and 0004, so the user
-   sees the problem before the request and the database remains the final authority. */
+/* Las reglas reflejan las restricciones CHECK de las migraciones 0001 y 0004 para avisar
+   al usuario antes de enviar la solicitud. La base de datos aplica la validación definitiva. */
 
 export const PROFESSION_MAX = 80
 export const DESCRIPTION_MIN = 30
@@ -52,7 +52,7 @@ function parseInteger(value: string): number | null {
   return Number(value.trim())
 }
 
-/** Accepts "150", "150.5", "150,50" (max. 2 decimals). */
+/** Acepta "150", "150.5" y "150,50" (hasta dos decimales). */
 export function parseRate(value: string): number | null {
   const normalized = value.trim().replace(',', '.')
   if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null
@@ -140,8 +140,8 @@ export function validateCategorySelection(ids: string[]): string | undefined {
 }
 
 /**
- * Same completeness rule used by `public.get_public_workers()`: only these
- * profiles are listed in the directory.
+ * Aplica el mismo criterio de completitud que `public.get_public_workers()`.
+ * El directorio muestra únicamente los perfiles que cumplen ese criterio.
  */
 export function getMissingProfessionalFields(profile: WorkerProfile): string[] {
   const missing: string[] = []
@@ -152,7 +152,7 @@ export function getMissingProfessionalFields(profile: WorkerProfile): string[] {
   return missing
 }
 
-/** Fields that are not required to be listed but help clients decide. */
+/** Campos opcionales en el directorio que ayudan al cliente a decidir. */
 export function getRecommendedProfessionalFields(profile: WorkerProfile): string[] {
   const missing: string[] = []
   if (!profile.serviceZoneId) missing.push('zona de trabajo')

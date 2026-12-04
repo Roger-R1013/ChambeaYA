@@ -45,7 +45,7 @@ function validateName(value: string, field: 'nombre' | 'apellido'): string | und
   return undefined
 }
 
-/** Removes keys with undefined messages so `Object.keys(errors)` reflects real errors. */
+/** Elimina las claves con mensajes undefined para que `Object.keys(errors)` enumere los errores existentes. */
 function compact<T extends Record<string, string | boolean>>(
   errors: Partial<Record<keyof T, string | undefined>>,
 ): FormErrors<T> {

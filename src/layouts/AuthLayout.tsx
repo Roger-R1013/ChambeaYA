@@ -3,7 +3,7 @@ import { ProximityIllustration } from '@/components/brand/ProximityIllustration'
 import { Logo } from '@/components/ui/Logo'
 import { VALUE_PROPOSITIONS } from '@/config/marketing'
 
-/** Split layout for auth/onboarding: brand panel on desktop, focused form on mobile. */
+/** Diseño de acceso y registro inicial: panel de marca en escritorio y formulario en primer plano en móviles. */
 export function AuthLayout() {
   return (
     <div className="flex min-h-dvh bg-white">

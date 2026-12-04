@@ -2,7 +2,7 @@ begin;
 
 alter table public.security_settings add column phone_otp_enabled boolean not null default false;
 
--- A confirmed phone factor must belong to this Auth account and match its current profile number.
+-- Un factor telefónico confirmado debe pertenecer a esta cuenta de Auth y coincidir con el número actual del perfil.
 create or replace function public.security_phone_confirmed(p_worker uuid)
 returns timestamptz language sql stable set search_path = '' as $$
   select max(source.confirmed_at) from public.profiles p
@@ -163,7 +163,7 @@ begin
 end;
 $$;
 
--- Remove the alternate approval path. Only the complete checklist can approve an integral case.
+-- Elimina la vía de aprobación alternativa. La aprobación del expediente integral requiere la lista de comprobaciones completa.
 revoke execute on function public.admin_review_identity(uuid,uuid,boolean,text) from authenticated;
 
 create function public.admin_resolve_security_alert(p_id uuid,p_reason text)
@@ -262,7 +262,7 @@ begin
 end;
 $$;
 
--- Review file paths stay internal to the Edge Function. Deploy the new signer alongside this migration.
+-- Las rutas de los archivos de revisión permanecen dentro de la Edge Function. Desplegar el nuevo componente de firma junto a esta migración.
 revoke execute on function public.admin_review_file(uuid,uuid,uuid,uuid,public.identity_document_kind) from service_role;
 create function public.security_review_file(p_reviewer uuid,p_document_id uuid default null,p_worker_id uuid default null,
   p_request_id uuid default null,p_kind public.identity_document_kind default null)

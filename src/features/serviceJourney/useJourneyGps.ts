@@ -39,7 +39,7 @@ export function useJourneyGps(id: string, refresh: () => void, terminated: boole
   const pauseInBackground = useCallback((watch: ActiveWatch | null) => {
     if (!watch?.startRequest) return
     const pause = () => serviceJourney.finish(id, 'pause', watch.session)
-    // If start is still in flight, pause that same session after the request settles.
+    // Si la solicitud de inicio sigue en curso, pausa esa misma sesión al resolverse la solicitud.
     const request = watch.started ? pause() : watch.startRequest.then(pause, pause)
     void request.catch(() => undefined)
   }, [id])
@@ -173,7 +173,7 @@ export function useJourneyGps(id: string, refresh: () => void, terminated: boole
       if (watch.reading || now - Math.max(lastValid?.timestamp ?? 0, watch.lastReadAttempt) < TRACKING.gpsRefreshMs) return
       watch.reading = true
       watch.lastReadAttempt = now
-      // watchPosition can go quiet while stationary. Ask for a new reading rather than replaying the old one.
+      // watchPosition puede dejar de emitir lecturas si el dispositivo está inmóvil. Solicita una lectura nueva en lugar de reutilizar la anterior.
       navigator.geolocation.getCurrentPosition(
         (position) => { watch.reading = false; receive(position) },
         (error) => { watch.reading = false; handleGpsError(error) },

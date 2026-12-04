@@ -4,12 +4,12 @@ import type { GeoPoint } from '@/types/geo'
 import type { WorkerAvailability } from '@/types/worker'
 
 /* --------------------------------------------------------------------------
-   The signed-in worker's availability and shared location (migration 0007).
-   - RLS: each worker can only read/write their own row.
-   - The database snaps every point to a ~550 m grid: the exact position is
-     never stored. We also round here so the precise value never leaves the
-     device.
-   - Not live tracking: a single point, saved only when the worker decides.
+   Disponibilidad y ubicación compartida del trabajador con sesión iniciada (migración 0007).
+   - RLS: cada trabajador solo puede consultar y modificar su propio registro.
+   - La base de datos ajusta cada punto a una cuadrícula de unos 550 m, por lo
+     que no almacena la posición exacta. El cliente también redondea el punto
+     para que la posición precisa no salga del dispositivo.
+   - Se guarda un único punto cuando el trabajador decide compartirlo, sin seguimiento en tiempo real.
    -------------------------------------------------------------------------- */
 
 export type LocationSource = 'device' | 'manual'

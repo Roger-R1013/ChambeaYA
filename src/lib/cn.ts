@@ -2,8 +2,8 @@ import { clsx, type ClassValue } from 'clsx'
 import { extendTailwindMerge } from 'tailwind-merge'
 
 /**
- * tailwind-merge must know our custom type scale; otherwise `text-body`
- * would be treated as a color and conflict with `text-ink`.
+ * tailwind-merge debe conocer la escala tipográfica propia para evitar que
+ * interprete `text-body` como color y lo trate como incompatible con `text-ink`.
  */
 const twMerge = extendTailwindMerge({
   extend: {

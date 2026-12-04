@@ -1,7 +1,7 @@
 -- =============================================================================
--- ChambeaYA! - Migration 0003: category catalogue (reference data)
--- Ids match the frontend `CategoryId` type. Idempotent and non-destructive:
--- re-running updates names/descriptions but never deletes rows.
+-- ChambeaYA! - Migración 0003: catálogo de categorías (datos de referencia)
+-- Los ID coinciden con el tipo `CategoryId` del frontend. Idempotente y no destructiva:
+-- al volver a ejecutarla se actualizan nombres y descripciones, sin eliminar filas.
 -- =============================================================================
 
 insert into public.categories (id, name, description, sort_order) values

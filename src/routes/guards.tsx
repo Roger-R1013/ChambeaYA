@@ -4,7 +4,7 @@ import { ROUTES } from '@/config/routes'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { readReturnPath, resolvePostAuthPath, safeReturnPath, withReturnPath } from '@/features/auth/utils/redirect'
 
-/** Only for authenticated users; preserves the requested path for after login. */
+/** Solo para usuarios autenticados. Conserva la ruta solicitada para volver después de iniciar sesión. */
 export function RequireAuth() {
   const { user, isLoading } = useAuth()
   const location = useLocation()
@@ -16,7 +16,7 @@ export function RequireAuth() {
   return <Outlet />
 }
 
-/** Forces account type selection before entering the app. */
+/** Exige elegir el tipo de cuenta antes de acceder a la aplicación. */
 export function RequireAccountType() {
   const { user } = useAuth()
   const { pathname, search, hash } = useLocation()
@@ -27,8 +27,8 @@ export function RequireAccountType() {
 }
 
 /**
- * Worker-only screens. UX guard only: the database (RLS + triggers) is what
- * actually prevents clients from creating or editing worker data.
+ * Pantallas exclusivas para trabajadores. Este control solo actúa en la interfaz.
+ * RLS y los disparadores de la base de datos impiden que los clientes creen o editen datos de trabajadores.
  */
 export function RequireWorker() {
   const { user } = useAuth()
@@ -36,7 +36,7 @@ export function RequireWorker() {
   return <Outlet />
 }
 
-/** Public-only screens (welcome/login/register) redirect signed-in users. */
+/** Las pantallas públicas de bienvenida, acceso y registro redirigen a quienes ya tienen sesión. */
 export function GuestOnly() {
   const { user, isLoading } = useAuth()
   const { search } = useLocation()

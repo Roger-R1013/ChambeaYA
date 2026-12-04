@@ -9,7 +9,7 @@ import type { GeoPoint } from '@/types/geo'
 type TileStatus = 'loading' | 'ready' | 'error'
 
 export interface ServiceMapProps {
-  /** Accessible name of the map region. */
+  /** Nombre accesible de la región del mapa. */
   label: string
   center?: GeoPoint
   zoom?: number
@@ -24,7 +24,7 @@ function ClickHandler({ onClick }: { onClick: (point: GeoPoint) => void }) {
   return null
 }
 
-/** Keeps Leaflet's size in sync when the container is resized or shown (mobile tabs). */
+/** Mantiene las dimensiones de Leaflet sincronizadas al cambiar el tamaño del contenedor o mostrarlo en una pestaña móvil. */
 function ResizeSync() {
   const map = useMap()
   useEffect(() => {
@@ -37,8 +37,8 @@ function ResizeSync() {
 }
 
 /**
- * Base map of Santa Cruz de la Sierra (Leaflet + OpenStreetMap tiles).
- * Shows loading / error overlays and always renders the OSM attribution.
+ * Mapa base de Santa Cruz de la Sierra (Leaflet y teselas de OpenStreetMap).
+ * Muestra estados de carga y error y mantiene visible la atribución de OSM.
  */
 export function ServiceMap({
   label,
@@ -99,7 +99,7 @@ export function ServiceMap({
   )
 }
 
-/** Smoothly moves the view when `point` changes. */
+/** Desplaza suavemente la vista cuando cambia `point`. */
 export function MapFlyTo({ point, zoom }: { point: GeoPoint | null; zoom?: number }) {
   const map = useMap()
   useEffect(() => {
@@ -112,7 +112,7 @@ export function MapFlyTo({ point, zoom }: { point: GeoPoint | null; zoom?: numbe
   return null
 }
 
-/** Reveals the selected marker while keeping the current zoom level. */
+/** Muestra el marcador seleccionado sin alterar el nivel de zoom. */
 export function MapPanTo({ point }: { point: GeoPoint }) {
   const map = useMap()
   const { lat, lng } = point
@@ -122,7 +122,7 @@ export function MapPanTo({ point }: { point: GeoPoint }) {
   return null
 }
 
-/** Fits the view to a set of points whenever the set changes. */
+/** Ajusta la vista para abarcar los puntos cada vez que cambia el conjunto. */
 export function FitToPoints({ points }: { points: GeoPoint[] }) {
   const map = useMap()
   const key = points.map((point) => `${point.lat.toFixed(4)},${point.lng.toFixed(4)}`).join('|')
@@ -135,7 +135,7 @@ export function FitToPoints({ points }: { points: GeoPoint[] }) {
   return null
 }
 
-/** The viewer's own position (only shown to the viewer). */
+/** Posición personal del visitante, visible únicamente para él. */
 export function UserLocationMarker({ point }: { point: GeoPoint }) {
   return (
     <CircleMarker

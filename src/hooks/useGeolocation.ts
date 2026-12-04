@@ -16,10 +16,10 @@ const MESSAGES = {
 } as const
 
 /**
- * One-shot browser geolocation for search and destination selection.
- * The permission prompt only appears when `request()` is called by the user.
- * With `autoIfGranted`, a position is read silently only if the user already
- * granted the permission earlier.
+ * Obtiene una sola lectura de geolocalización del navegador para buscar o elegir el destino.
+ * La solicitud de permiso solo aparece cuando el usuario llama a `request()`.
+ * Con `autoIfGranted`, la posición se lee sin mostrar el aviso únicamente si
+ * el usuario ya concedió el permiso.
  */
 export function useGeolocation({ autoIfGranted = false, maximumAge = 5 * 60_000 }: {
   autoIfGranted?: boolean

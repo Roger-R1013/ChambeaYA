@@ -10,7 +10,7 @@ export interface AccountTypeCardProps {
   onSelect: (value: AccountType) => void
 }
 
-/** Radio-backed selectable card: native keyboard support (arrows/space) for free. */
+/** Tarjeta seleccionable con un botón de opción nativo que admite flechas y barra espaciadora. */
 export function AccountTypeCard({ option, name, checked, onSelect }: AccountTypeCardProps) {
   const { value, title, description, highlights, icon: Icon } = option
   const inputId = `account-type-${value}`

@@ -61,7 +61,7 @@ declare v_state public.verification_status;
 begin
   if new.account_type is distinct from 'worker' or auth.uid() is distinct from new.id then return new; end if;
   if (new.first_name,new.last_name,new.phone,new.avatar_url) is not distinct from (old.first_name,old.last_name,old.phone,old.avatar_url) then return new; end if;
-  -- Do not acquire the worker lock here, because submission already takes worker then profile.
+  -- Evita tomar aquí el bloqueo del trabajador. El envío ya bloquea primero al trabajador y después al perfil.
   select w.verification_status into v_state from public.worker_profiles w where w.id=new.id;
   if v_state in ('pending','in_review') or v_state='verified' and (new.first_name,new.last_name,new.avatar_url) is distinct from (old.first_name,old.last_name,old.avatar_url) then
     raise exception 'verified_profile_change_requires_review' using errcode='42501';

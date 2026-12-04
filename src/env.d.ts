@@ -2,7 +2,7 @@
 
 interface ImportMetaEnv {
   readonly VITE_SUPABASE_URL?: string
-  /** Public key only (anon JWT or sb_publishable_...). Never a service_role/secret key. */
+  /** Solo claves públicas (JWT anon o sb_publishable_...). Nunca se admite una clave service_role ni una clave secreta. */
   readonly VITE_SUPABASE_ANON_KEY?: string
 }
 

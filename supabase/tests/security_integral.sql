@@ -1,4 +1,4 @@
--- Run as database owner on disposable PostgreSQL after 0021. All data is synthetic and rolled back.
+-- Ejecutar como propietario de una base PostgreSQL desechable después de aplicar 0021. Los datos son sintéticos y la transacción se revierte.
 begin;
 set local plpgsql.check_asserts = on;
 

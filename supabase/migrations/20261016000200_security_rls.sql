@@ -1,16 +1,16 @@
 -- =============================================================================
--- ChambeaYA! - Migration 0002: security
--- Row Level Security, column-level privileges, protected fields and RPCs.
+-- ChambeaYA! - Migración 0002: seguridad
+-- Seguridad a nivel de fila (RLS), permisos por columna, campos protegidos y RPC.
 --
--- Model:
---   * anon           -> can only read the public category catalogue.
---   * authenticated  -> reads/edits ONLY its own rows; restricted columns.
---   * service_role / SQL editor (postgres) -> administrative review process.
--- There is no "admin" account_type: users cannot grant themselves privileges.
+-- Modelo:
+--   * anon           -> solo puede leer el catálogo público de categorías.
+--   * authenticated  -> lee y edita únicamente sus propias filas, con columnas restringidas.
+--   * service_role / editor SQL (postgres) -> proceso de revisión administrativa.
+-- No existe un account_type "admin": los usuarios no pueden concederse privilegios.
 -- =============================================================================
 
 -- ---------------------------------------------------------------------------
--- 1. Enable RLS on every table exposed through the Data API
+-- 1. Habilitar RLS en todas las tablas expuestas por la Data API
 -- ---------------------------------------------------------------------------
 alter table public.profiles          enable row level security;
 alter table public.worker_profiles   enable row level security;
@@ -18,20 +18,20 @@ alter table public.categories        enable row level security;
 alter table public.worker_categories enable row level security;
 
 -- ---------------------------------------------------------------------------
--- 2. Privileges (least privilege). Supabase grants ALL to anon/authenticated
---    by default; we revoke and grant only what each role needs.
+-- 2. Permisos (mínimo privilegio). Supabase concede ALL a anon/authenticated
+--    por defecto. Se revocan los permisos y se conceden solo los necesarios para cada rol.
 -- ---------------------------------------------------------------------------
 revoke all on public.profiles          from anon, authenticated;
 revoke all on public.worker_profiles   from anon, authenticated;
 revoke all on public.categories        from anon, authenticated;
 revoke all on public.worker_categories from anon, authenticated;
 
--- profiles: no INSERT (created by trigger), no DELETE (account deletion is an admin flow).
--- Editable columns only. account_type, avatar_url, id and timestamps are NOT editable.
+-- profiles: sin INSERT (lo crea un disparador) ni DELETE (la baja es un proceso administrativo).
+-- Solo las columnas editables. account_type, avatar_url, id y las marcas de tiempo quedan protegidos.
 grant select on public.profiles to authenticated;
 grant update (first_name, last_name, phone) on public.profiles to authenticated;
 
--- worker_profiles: verification_status is NOT editable by users.
+-- worker_profiles: los usuarios no pueden editar verification_status.
 grant select on public.worker_profiles to authenticated;
 grant update (profession, description, experience_years, service_radius_km, availability_status)
   on public.worker_profiles to authenticated;
@@ -41,8 +41,8 @@ grant select on public.categories to anon, authenticated;
 grant select, insert, delete on public.worker_categories to authenticated;
 
 -- ---------------------------------------------------------------------------
--- 3. Policies
---    (select auth.uid()) is wrapped so Postgres evaluates it once per query.
+-- 3. Políticas
+--    Se encapsula (select auth.uid()) para que PostgreSQL lo evalúe una vez por consulta.
 -- ---------------------------------------------------------------------------
 
 -- profiles ------------------------------------------------------------------
@@ -95,9 +95,9 @@ create policy "worker_categories: owner can remove"
   using ((select auth.uid()) = worker_id);
 
 -- ---------------------------------------------------------------------------
--- 4. Defence in depth: protected fields cannot change through the Data API
---    even if a future migration grants broader column privileges by mistake.
---    SECURITY DEFINER functions run as their owner, so they are not affected.
+-- 4. Defensa en profundidad: los campos protegidos no se pueden cambiar con la Data API,
+--    aunque otra migración conceda por error permisos más amplios sobre las columnas.
+--    Las funciones SECURITY DEFINER se ejecutan con los permisos del propietario y quedan exentas.
 -- ---------------------------------------------------------------------------
 create or replace function public.protect_profile_fields()
 returns trigger
@@ -144,7 +144,7 @@ create trigger worker_profiles_protect_fields
   for each row execute function public.protect_worker_profile_fields();
 
 -- ---------------------------------------------------------------------------
--- 5. RPC: choose account type ONCE (only while it is still NULL)
+-- 5. RPC: elegir el tipo de cuenta una sola vez, mientras su valor sea NULL
 -- ---------------------------------------------------------------------------
 create or replace function public.set_account_type(p_account_type public.account_type)
 returns public.account_type
@@ -184,7 +184,7 @@ revoke execute on function public.set_account_type(public.account_type) from pub
 grant execute on function public.set_account_type(public.account_type) to authenticated;
 
 -- ---------------------------------------------------------------------------
--- 6. RPC: replace the caller's categories atomically (SECURITY INVOKER -> RLS applies)
+-- 6. RPC: reemplazar atómicamente las categorías del usuario (SECURITY INVOKER aplica RLS)
 -- ---------------------------------------------------------------------------
 create or replace function public.set_worker_categories(p_category_ids text[])
 returns setof text
@@ -231,10 +231,10 @@ revoke execute on function public.set_worker_categories(text[]) from public, ano
 grant execute on function public.set_worker_categories(text[]) to authenticated;
 
 -- ---------------------------------------------------------------------------
--- 7. RPC: public worker directory (safe columns only)
---    profiles stays owner-only; this function exposes exactly the data needed
---    to find and evaluate a service. No phone, no email, no timestamps.
---    Only complete, non-rejected worker profiles are listed.
+-- 7. RPC: directorio público de trabajadores (solo columnas aptas para publicación)
+--    profiles sigue reservado al titular. Esta función expone los datos necesarios
+--    para buscar y evaluar un servicio. Excluye teléfono, correo y marcas de tiempo.
+--    Solo se incluyen perfiles profesionales completos y sin rechazo.
 -- ---------------------------------------------------------------------------
 create or replace function public.get_public_workers(p_category_id text default null)
 returns table (

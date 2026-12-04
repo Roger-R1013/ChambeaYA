@@ -27,7 +27,7 @@ function isKnownCategory(id: string): id is CategoryId {
   return Object.hasOwn(CATEGORY_ICONS, id)
 }
 
-/** Icon for any category id from the database (new ids get a generic icon). */
+/** Icono para cada ID de categoría de la base de datos. Los ID nuevos usan un icono genérico. */
 export function getCategoryIcon(id: string): LucideIcon {
   return isKnownCategory(id) ? CATEGORY_ICONS[id] : BriefcaseBusiness
 }

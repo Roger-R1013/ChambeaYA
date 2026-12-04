@@ -48,7 +48,7 @@ export const interactionSafety = {
         p_id: id, p_target: target, p_request: requestId ?? null, p_reason: reason, p_description: description.trim(), p_evidence: path,
       })
     } finally {
-      // The Storage policy only removes orphan drafts, including a retry after a lost response.
+      // La política de Storage solo permite borrar borradores huérfanos, incluso al reintentar tras perder la respuesta.
       if (path) await storage.remove([path]).catch(() => undefined)
     }
   },

@@ -7,7 +7,7 @@ export interface NavItem {
   label: string
   to: string
   icon: LucideIcon
-  /** Match only the exact path (needed for the index route). */
+  /** Exige coincidencia exacta de la ruta, necesaria para la ruta de índice. */
   end?: boolean
 }
 

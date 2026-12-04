@@ -5,20 +5,20 @@ import { profileService } from '@/services/profile.service'
 const loadCategories = () => profileService.listActiveCategories()
 const loadZones = () => profileService.listServiceZones()
 
-/** Active categories from `public.categories` (real catalogue, not mocks). */
+/** Categorías activas de `public.categories`, tomadas del catálogo real. */
 export function useCatalogCategories() {
   return useAsyncData(loadCategories)
 }
 
-/** Active work zones from `public.service_zones`. */
+/** Zonas de trabajo activas de `public.service_zones`. */
 export function useServiceZones() {
   return useAsyncData(loadZones)
 }
 
-/** The signed-in worker's professional profile. `reload()` fetches it again. */
+/** Perfil profesional del trabajador con sesión iniciada. `reload()` vuelve a consultarlo. */
 export function useWorkerProfile(userId: string) {
   const [version, setVersion] = useState(0)
-  // `version` is part of the loader identity so useAsyncData re-runs on reload().
+  // `version` forma parte de la identidad de la función de carga para que useAsyncData se ejecute de nuevo con reload().
   const loader = useCallback(() => {
     void version
     return profileService.getWorkerProfile(userId)

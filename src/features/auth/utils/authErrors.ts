@@ -1,6 +1,6 @@
 import { isAuthApiError, isAuthError, isAuthRetryableFetchError, isAuthSessionMissingError } from '@supabase/supabase-js'
 
-/** Spanish, user-facing messages for Supabase Auth error codes. */
+/** Mensajes en español para mostrar al usuario según los códigos de error de Supabase Auth. */
 const AUTH_MESSAGES: Record<string, string> = {
   invalid_credentials: 'Correo o contraseña incorrectos.',
   email_not_confirmed: 'Debes confirmar tu correo antes de iniciar sesión. Revisa tu bandeja de entrada.',
@@ -28,7 +28,7 @@ const AUTH_MESSAGES: Record<string, string> = {
   validation_failed: 'Revisa los datos ingresados.',
 }
 
-/** Messages raised by our SQL functions (see supabase/migrations). */
+/** Mensajes emitidos por las funciones SQL del proyecto (véase supabase/migrations). */
 const DATABASE_MESSAGES: Record<string, string> = {
   account_type_already_set: 'Tu tipo de cuenta ya fue definido. Si necesitas cambiarlo, contacta a soporte.',
   profile_not_found: 'No encontramos tu perfil. Cierra sesión e inténtalo de nuevo.',
@@ -55,7 +55,7 @@ const DATABASE_MESSAGES: Record<string, string> = {
   'The object exceeded the maximum allowed size': 'El archivo supera el tamaño máximo de 5 MB.',
 }
 
-/** CHECK constraints (migration 0001) -> field-level explanation. */
+/** Restricciones CHECK (migración 0001) y su explicación por campo. */
 const CONSTRAINT_MESSAGES: Record<string, string> = {
   profiles_first_name_length: 'El nombre debe tener entre 1 y 60 caracteres.',
   profiles_last_name_length: 'El apellido no puede superar los 60 caracteres.',
@@ -85,7 +85,7 @@ function isNetworkFailure(error: unknown): boolean {
   return error instanceof TypeError && /fetch|network|load failed/i.test(error.message)
 }
 
-/** Converts any Supabase/network error into an Error with a Spanish message. */
+/** Convierte un error de Supabase o de red en un Error con un mensaje en español. */
 export function toAuthError(error: unknown): Error {
   if (isAuthRetryableFetchError(error) || isNetworkFailure(error)) return new Error(NETWORK_MESSAGE)
   if (isAuthSessionMissingError(error)) return new Error(AUTH_MESSAGES.session_expired)
@@ -99,7 +99,7 @@ export function toAuthError(error: unknown): Error {
   return new Error(GENERIC_MESSAGE)
 }
 
-/** PostgREST error shape returned by `supabase.from()` / `supabase.rpc()`. */
+/** Estructura del error de PostgREST que devuelven `supabase.from()` y `supabase.rpc()`. */
 interface PostgrestLikeError {
   message?: string
   code?: string
@@ -113,7 +113,7 @@ export function toDataError(error: PostgrestLikeError | null | undefined, fallba
   if (byConstraint) return new Error(byConstraint)
   if (error.code === '23503') return new Error('Una de las opciones seleccionadas ya no está disponible. Recarga la página.')
   if (error.message && /failed to fetch|network/i.test(error.message)) return new Error(NETWORK_MESSAGE)
-  // 42P01 / 42703 / PGRST205 / PGRST202 / PGRST204: table, column or function missing -> migrations not applied.
+  // 42P01 / 42703 / PGRST205 / PGRST202 / PGRST204: falta una tabla, columna o función. Revisar las migraciones aplicadas.
   if (
     error.code === '42P01' ||
     error.code === '42703' ||

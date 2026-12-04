@@ -30,7 +30,7 @@ const WorkerMarker = memo(function WorkerMarker({ worker, selected, onSelect }: 
   )
 })
 
-/** One marker per worker that shares an approximate location. */
+/** Un marcador por cada trabajador que comparte una ubicación aproximada. */
 export function WorkerMarkers({ workers, selectedId, onSelect }: WorkerMarkersProps) {
   return (
     <>

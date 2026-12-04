@@ -6,13 +6,13 @@ import type { NearbyWorker, Worker, WorkerDetail, WorkerSearchParams } from '@/t
 import type { WorkerReputation } from '@/types/workerReview'
 
 /* --------------------------------------------------------------------------
-   Public worker directory. The frontend never reads worker tables
-   directly: SECURITY DEFINER RPCs return a fixed set of public columns
-   and an APPROXIMATE location computed in the database.
+   Directorio público de trabajadores. La interfaz consulta las RPC con
+   SECURITY DEFINER para obtener un conjunto fijo de columnas públicas
+   y la ubicación aproximada que calcula la base de datos.
    -------------------------------------------------------------------------- */
 
 export const SEARCH_DEFAULT_RADIUS_KM = 15
-// Matches the limits enforced by search_workers (migration 0007).
+// Coincide con los límites que aplica search_workers (migración 0007).
 export const SEARCH_MIN_RADIUS_KM = 1
 export const SEARCH_MAX_RADIUS_KM = 50
 export const WORKER_SEARCH_QUERY_MAX_LENGTH = 60
@@ -116,7 +116,7 @@ export const workersService: WorkersService = {
       .rpc('get_public_worker', { p_worker_id: id, p_lat: origin?.lat ?? null, p_lng: origin?.lng ?? null })
     const { data, error } = await (signal ? request.abortSignal(signal) : request).maybeSingle()
     if (error) {
-      // Invalid UUIDs in the URL simply mean "not found".
+      // Los UUID inválidos en la URL se tratan como un resultado «no encontrado».
       if (error.code === '22P02') return null
       throw toDataError(error, 'No se pudo cargar el perfil del profesional.')
     }

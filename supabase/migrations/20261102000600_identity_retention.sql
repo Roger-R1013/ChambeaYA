@@ -1,34 +1,34 @@
 -- =============================================================================
--- ChambeaYA! - Migration 0006: identity document retention and audit (D3)
+-- ChambeaYA! - Migración 0006: conservación de documentos de identidad y auditoría (D3)
 --
--- STATUS: DRAFT - NOT APPLIED. Requires 0004 and 0005. Additive and
--- non-destructive: it only adds columns, a table, triggers and functions.
+-- ESTADO: BORRADOR - SIN APLICAR. Requiere 0004 y 0005. Migración aditiva y
+-- no destructiva: solo añade columnas, una tabla, disparadores y funciones.
 --
--- Retention policy (approved 2026-11-02):
---   * verified  -> identity images deleted 30 days after the review.
---   * rejected  -> deleted 60 days after the last activity (review or upload)
---                  if the worker does not resubmit.
---   * never submitted (unverified) -> deleted 30 days after the last upload.
---   * pending   -> never deleted while under review.
---   * orphan files in the private buckets (no table row, e.g. deleted
---     accounts or interrupted uploads) -> deleted after 24 hours.
--- After deletion only a minimal audit trail remains (who / when / result /
--- reviewer note). No images and no storage paths are kept in the audit.
+-- Política de conservación (aprobada el 2026-11-02):
+--   * verified  -> se eliminan las imágenes de identidad 30 días después de la revisión.
+--   * rejected  -> se eliminan 60 días después de la última actividad (revisión o carga)
+--                  si el trabajador no vuelve a enviar el expediente.
+--   * Sin presentar (unverified) -> se eliminan 30 días después de la última carga.
+--   * pending   -> se conservan mientras estén en revisión.
+--   * Archivos huérfanos en los buckets privados, sin fila asociada, por ejemplo, de
+--     cuentas eliminadas o cargas interrumpidas -> se eliminan después de 24 horas.
+-- Tras la eliminación solo queda un registro mínimo de auditoría (quién, cuándo,
+-- resultado y nota de revisión). Excluye imágenes y rutas de Storage.
 --
--- Files can only be removed through the Storage API (Supabase blocks direct
--- DELETE on storage.objects), so the actual purge is done by the Edge Function
--- supabase/functions/purge-identity-documents, which calls the two
--- service_role-only functions below.
+-- Los archivos solo se pueden eliminar con la API de Storage. Supabase bloquea
+-- DELETE directo sobre storage.objects. La eliminación la realiza la Edge Function
+-- supabase/functions/purge-identity-documents, que llama a las dos funciones
+-- reservadas al rol service_role que se definen a continuación.
 -- =============================================================================
 
 -- ---------------------------------------------------------------------------
--- 1. Review metadata on worker_profiles (readable by the owner through the
---    existing owner-only SELECT policy; NOT writable by users: no grant).
+-- 1. Metadatos de revisión en worker_profiles. El titular puede leerlos con la
+--    política SELECT existente. Los usuarios carecen de permisos para modificarlos.
 -- ---------------------------------------------------------------------------
 alter table public.worker_profiles
   add column verification_submitted_at timestamptz,
   add column verification_reviewed_at  timestamptz,
-  -- Reviewer note (e.g. rejection reason). Shown only to the owner.
+  -- Nota de revisión, por ejemplo, el motivo de rechazo. Solo la ve el titular.
   add column verification_note         text;
 
 alter table public.worker_profiles
@@ -38,7 +38,7 @@ alter table public.worker_profiles
 comment on column public.worker_profiles.verification_note is 'Reviewer note / rejection reason. Set by reviewers (service_role). Visible only to the owner.';
 
 -- ---------------------------------------------------------------------------
--- 2. Audit trail without images
+-- 2. Registro de auditoría sin imágenes
 -- ---------------------------------------------------------------------------
 create type public.identity_verification_event as enum ('submitted', 'approved', 'rejected', 'reset', 'purged');
 
@@ -66,9 +66,9 @@ create policy "identity_verification_events: owner can read"
   using ((select auth.uid()) = worker_id);
 
 -- ---------------------------------------------------------------------------
--- 3. Track every verification_status change (RPC submit or reviewer in the
---    Dashboard). Runs after protect_worker_profile_fields (alphabetical
---    trigger order), so users still cannot change the status directly.
+-- 3. Registra cada cambio de verification_status, desde la RPC de envío o el
+--    panel de Supabase. Se ejecuta después de protect_worker_profile_fields
+--    por el orden alfabético de disparadores. Los usuarios siguen sin editar el estado directamente.
 -- ---------------------------------------------------------------------------
 create or replace function public.track_verification_status()
 returns trigger
@@ -115,10 +115,10 @@ create trigger worker_profiles_track_verification
   for each row execute function public.track_verification_status();
 
 -- ---------------------------------------------------------------------------
--- 4. Purge helpers (service_role ONLY; used by the Edge Function)
+-- 4. Funciones auxiliares de purga para la Edge Function, reservadas a service_role
 -- ---------------------------------------------------------------------------
 
--- Files that must be deleted now, according to the retention policy.
+-- Archivos cuya eliminación corresponde en este momento, según la política de conservación.
 create or replace function public.storage_objects_due_for_purge()
 returns table (bucket_id text, object_name text, reason text)
 language sql
@@ -150,19 +150,19 @@ as $$
         or (a.verification_status = 'unverified'
               and a.last_upload_at < now() - interval '30 days')
   )
-  -- Identity images of expired requests.
+  -- Imágenes de identidad de solicitudes vencidas.
   select 'identity-documents'::text, d.storage_path, e.reason
     from expired_workers e
     join public.identity_documents d on d.worker_id = e.worker_id
   union all
-  -- Orphan identity files (deleted accounts, replaced or interrupted uploads).
+  -- Archivos de identidad huérfanos por cuentas eliminadas o cargas sustituidas o interrumpidas.
   select o.bucket_id, o.name, 'orphan_24h'
     from storage.objects o
    where o.bucket_id = 'identity-documents'
      and o.created_at < now() - interval '24 hours'
      and not exists (select 1 from public.identity_documents d where d.storage_path = o.name)
   union all
-  -- Orphan certificate files.
+  -- Archivos de certificados huérfanos.
   select o.bucket_id, o.name, 'orphan_24h'
     from storage.objects o
    where o.bucket_id = 'worker-certificates'
@@ -173,9 +173,9 @@ $$;
 revoke execute on function public.storage_objects_due_for_purge() from public, anon, authenticated;
 grant execute on function public.storage_objects_due_for_purge() to service_role;
 
--- Removes the table rows of files that were ALREADY deleted from Storage and
--- records one 'purged' event per affected worker. Rows whose file still exists
--- are left untouched (the Storage removal failed and will be retried).
+-- Elimina las filas de archivos ya borrados de Storage y registra un evento
+-- 'purged' por trabajador afectado. Si un archivo aún existe, se conserva
+-- su fila. La eliminación en Storage falló y volverá a intentarse.
 create or replace function public.finalize_storage_purge(p_bucket text, p_paths text[])
 returns integer
 language plpgsql
@@ -222,9 +222,9 @@ revoke execute on function public.finalize_storage_purge(text, text[]) from publ
 grant execute on function public.finalize_storage_purge(text, text[]) to service_role;
 
 -- ---------------------------------------------------------------------------
--- 5. Daily schedule (OPTIONAL - run separately AFTER enabling pg_cron and
---    pg_net, deploying the Edge Function and storing the secret in Vault).
---    Left commented on purpose: it needs explicit authorization.
+-- 5. Programación diaria opcional. Ejecutar por separado después de habilitar
+--    pg_cron y pg_net, desplegar la Edge Function y guardar el secreto en Vault.
+--    Se deja comentada deliberadamente porque requiere autorización explícita.
 -- ---------------------------------------------------------------------------
 -- select vault.create_secret('<PURGE_CRON_SECRET>', 'purge_cron_secret');
 -- select vault.create_secret('https://<project-ref>.supabase.co', 'project_url');

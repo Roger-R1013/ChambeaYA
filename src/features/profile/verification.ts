@@ -10,9 +10,9 @@ interface VerificationMeta {
 }
 
 /**
- * Display copy for `worker_profiles.verification_status`. The status is only
- * changed by the review process (database-protected); the app never claims an
- * identity was checked unless the status is 'verified'.
+ * Texto visible para `worker_profiles.verification_status`. Solo el proceso
+ * de revisión puede cambiar este estado, que la base de datos protege.
+ * La aplicación indica que se comprobó la identidad únicamente con el estado 'verified'.
  */
 export const VERIFICATION_META: Record<VerificationStatus, VerificationMeta> = {
   unverified: {

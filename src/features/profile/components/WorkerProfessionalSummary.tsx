@@ -12,7 +12,7 @@ import { formatReferencePrice } from '../pricing'
 import { getMissingProfessionalFields, getRecommendedProfessionalFields } from '../validation'
 import { VERIFICATION_META } from '../verification'
 
-/** Read-only overview of the worker's professional profile on the Profile screen. */
+/** Resumen de solo lectura del perfil profesional del trabajador en la pantalla de perfil. */
 export function WorkerProfessionalSummary({ userId }: { userId: string }) {
   const profileState = useWorkerProfile(userId)
   const categoriesState = useCatalogCategories()

@@ -1,8 +1,8 @@
 import type { GeoPosition } from '@/types/geo'
 import { haversineDistanceKm } from '@/utils/geo'
 
-// GPS age and accuracy also have server-side limits. Keep those limits aligned
-// with publish_service_position when tuning the client.
+// El servidor también limita la antigüedad y la precisión de la lectura GPS. Mantener
+// esos límites alineados con publish_service_position al ajustar el cliente.
 export const TRACKING = {
   tickMs: 4_000,
   freshMs: 45_000,

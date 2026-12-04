@@ -34,7 +34,7 @@ create policy "worker photo drafts: owner can preview" on storage.objects for se
 create policy "worker photo drafts: owner can discard unlinked objects" on storage.objects for delete to authenticated
   using(bucket_id='worker-photo-review' and public.worker_photo_private_removable(name));
 
--- The public bucket is still used by existing avatars and by the server publishing a reviewed worker picture.
+-- El bucket público sigue sirviendo los avatares existentes y permite al servidor publicar la foto revisada del trabajador.
 create policy "public avatars: worker intake is private" on storage.objects as restrictive for insert to authenticated
   with check(bucket_id<>'avatars' or (name !~ '/reviewed-' and exists (
     select 1 from public.profiles p where p.id=auth.uid() and p.account_type='client')));
@@ -174,7 +174,7 @@ returns text language sql immutable set search_path = '' as $$
   select p_review.worker_id::text||'/reviewed-'||p_review.id::text||'.'||split_part(p_review.storage_path,'.',2);
 $$;
 
--- Called only from the Edge handler after Auth and the AAL2 RPC both succeed.
+-- El controlador Edge solo llama a esta función después de validar la sesión con Auth y superar la comprobación de la RPC de AAL2.
 create function public.prepare_worker_photo_publication(p_reviewer uuid,p_photo_id uuid,p_reason text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_review public.worker_avatar_reviews%rowtype; v_worker uuid; v_reason text := btrim(p_reason);
@@ -291,7 +291,7 @@ begin
 end;
 $$;
 
--- Keep the workflow for old, already uploaded candidates, but require the explicit face-photo checklist.
+-- Conserva el flujo de las fotografías candidatas cargadas anteriormente, con la lista de comprobaciones explícita para comparar la foto de perfil y la captura facial.
 alter function public.admin_review_worker_avatar(uuid,boolean,text) rename to admin_review_worker_avatar_legacy;
 revoke execute on function public.admin_review_worker_avatar_legacy(uuid,boolean,text) from public,anon,authenticated,service_role;
 create function public.admin_review_worker_avatar(p_id uuid,p_approve boolean,p_reason text,p_face_photo boolean default false)

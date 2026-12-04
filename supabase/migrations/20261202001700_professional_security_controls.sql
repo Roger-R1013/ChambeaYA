@@ -37,7 +37,7 @@ left join public.service_zones z on z.id = w.service_zone_id and z.is_active
 where w.verification_status = 'verified' and not public.security_is_suspended(w.id)
   and w.profession is not null and w.description is not null and w.experience_years is not null;
 
--- Historical contract still used by integrations. Limit it to the approved projection and public surname initial.
+-- Las integraciones aún usan este contrato histórico. Se limita a la proyección aprobada y a la inicial pública del apellido.
 create or replace function public.get_public_workers(p_category_id text default null)
 returns table (id uuid, first_name text, last_name text, avatar_url text, profession text, description text,
   experience_years smallint, service_radius_km smallint, verification_status public.verification_status,
@@ -230,7 +230,7 @@ begin
 end;
 $$;
 
--- Polygon geometry uses longitude/latitude pairs and a local distance approximation for uncertain boundaries.
+-- La geometría del polígono usa pares longitud/latitud y una aproximación local de la distancia en límites inciertos.
 create function public.security_geofence_match(p_geometry jsonb,p_lat double precision,p_lng double precision,p_accuracy double precision)
 returns text language plpgsql immutable set search_path = '' as $$
 declare v_number double precision; v_point point := point(p_lng*cos(radians(p_lat)),p_lat);

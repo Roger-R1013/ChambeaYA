@@ -3,12 +3,12 @@ import type { GeoPoint } from '@/types/geo'
 export const APP_CONFIG = {
   name: 'ChambeaYA!',
   tagline: 'Servicios cerca de ti',
-  /** Simulated network latency for mock services. */
+  /** Latencia de red simulada para servicios de prueba. */
   mockLatencyMs: 600,
 } as const
 
 /**
- * Default map center and search reference when viewer coordinates are unavailable.
+ * Centro predeterminado del mapa y referencia de búsqueda cuando no hay coordenadas del visitante.
  * Santa Cruz de la Sierra, Bolivia.
  */
 export const DEFAULT_LOCATION: { label: string; point: GeoPoint } = {

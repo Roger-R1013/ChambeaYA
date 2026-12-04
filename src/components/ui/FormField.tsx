@@ -15,7 +15,7 @@ export interface FormFieldProps {
   hint?: string
   required?: boolean
   className?: string
-  /** Render prop so the control receives correctly wired a11y attributes. */
+  /** Función de renderizado que pasa al control los atributos de accesibilidad ya vinculados. */
   children: (control: FieldControlProps) => ReactNode
 }
 

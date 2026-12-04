@@ -1,7 +1,7 @@
 begin;
 
--- Preferences for optional product notices. Auth and security-critical
--- messages from Supabase Auth are independent of these settings.
+-- Preferencias para avisos opcionales del producto. Los mensajes de autenticación
+-- y seguridad que envía Supabase Auth son independientes de estas preferencias.
 create table public.notification_preferences (
   user_id uuid primary key references public.profiles (id) on delete cascade,
   service_requests boolean not null default false,
@@ -16,8 +16,8 @@ revoke all on public.notification_preferences from public, anon, authenticated;
 grant select on public.notification_preferences to authenticated;
 grant insert (user_id, service_requests, job_updates, identity_reviews, document_reviews, security_notices)
   on public.notification_preferences to authenticated;
--- PostgREST upsert includes the conflict key in the UPDATE. WITH CHECK
--- requires that it remain the authenticated user's own ID.
+-- El upsert de PostgREST incluye la clave de conflicto en el UPDATE. WITH CHECK
+-- exige que se mantenga el ID del usuario autenticado.
 grant update (user_id, service_requests, job_updates, identity_reviews, document_reviews, security_notices)
   on public.notification_preferences to authenticated;
 

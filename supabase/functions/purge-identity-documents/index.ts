@@ -1,18 +1,18 @@
 /* =============================================================================
-   ChambeaYA! - Edge Function: purge-identity-documents (retention policy D3)
+   ChambeaYA! - Edge Function: purge-identity-documents (política de conservación D3)
 
-   Deletes expired identity images and orphan private files through the
-   Storage API (Supabase blocks direct DELETE on storage.objects), then removes
-   the table rows with finalize_storage_purge(). See migration 0006.
+   Elimina imágenes de identidad vencidas y archivos privados huérfanos con
+   la API de Storage (Supabase bloquea DELETE directo sobre storage.objects).
+   Luego elimina los registros con finalize_storage_purge(). Véase la migración 0006.
 
-   Security:
-     * Deploy with JWT verification disabled and protect it with a dedicated
-       secret:  supabase functions deploy purge-identity-documents --no-verify-jwt
+   Seguridad:
+     * Desplegar con la verificación JWT desactivada y proteger la función con
+       un secreto exclusivo:  supabase functions deploy purge-identity-documents --no-verify-jwt
                supabase secrets set PURGE_CRON_SECRET=<random 32+ chars>
-     * Callers must send  Authorization: Bearer <PURGE_CRON_SECRET>.
-     * Responses and logs contain only counts: never paths or personal data.
+     * Quien llama debe enviar  Authorization: Bearer <PURGE_CRON_SECRET>.
+     * Las respuestas y los registros solo contienen conteos, sin rutas ni datos personales.
 
-   No external imports on purpose (plain fetch against PostgREST and Storage).
+   Usa fetch directamente contra PostgREST y Storage para prescindir de imports externos.
    ============================================================================= */
 
 declare const Deno: {
@@ -37,7 +37,7 @@ async function sha256(value: string): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)))
 }
 
-/** Constant-time comparison (hashing first equalises the length). */
+/** Comparación en tiempo constante. Se aplica un hash primero para igualar las longitudes. */
 async function safeEqual(a: string, b: string): Promise<boolean> {
   const [x, y] = await Promise.all([sha256(a), sha256(b)])
   let diff = 0
@@ -58,7 +58,7 @@ Deno.serve(async (request) => {
   if (!(await safeEqual(token, secret))) return json({ error: 'unauthorized' }, 401)
 
   const headers: Record<string, string> = { apikey: serviceKey, 'Content-Type': 'application/json' }
-  // Legacy service_role keys are JWTs; new secret keys (sb_secret_...) only go in `apikey`.
+  // Las claves service_role antiguas son JWT. Las claves secretas nuevas (sb_secret_...) se envían únicamente en `apikey`.
   if (serviceKey.startsWith('eyJ')) headers.Authorization = `Bearer ${serviceKey}`
 
   const rpc = (name: string, body: unknown) =>
@@ -104,7 +104,7 @@ Deno.serve(async (request) => {
     result.filesRemoved += removed.length
 
     if (removed.length > 0 && bucket !== 'worker-photo-review') {
-      // Only rows whose file no longer exists are deleted (checked in SQL).
+      // Solo se eliminan los registros cuyo archivo ya no existe, según la comprobación en SQL.
       const finalize = bucket === 'security-evidence'
         ? await rpc('finalize_security_evidence_purge', { p_paths: removed })
         : await rpc('finalize_storage_purge', { p_bucket: bucket, p_paths: removed })
@@ -116,7 +116,7 @@ Deno.serve(async (request) => {
     }
   }
 
-  // Also clear facial pointers after the legacy identity-retention pass.
+  // Tras aplicar la retención histórica de identidad, elimina también las referencias a las capturas faciales.
   const faces = await rpc('finalize_security_evidence_purge', { p_paths: [] })
   if (!faces.ok) result.failedBatches++
 

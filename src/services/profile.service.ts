@@ -15,14 +15,14 @@ import type { WorkerAvailability } from '@/types/worker'
 import { IMAGE_MIME_TYPES, buildStoragePath, prepareImage, validateUploadFile } from '@/utils/files'
 
 /* --------------------------------------------------------------------------
-   Profile data (Stage 3). Every query runs with the user's JWT, so Row Level
-   Security limits it to the caller's own rows. Only columns granted to the
-   `authenticated` role are written (see migrations 0002 and 0004):
-     profiles        -> first_name, last_name, phone, avatar_url (own file only)
+   Datos del perfil (fase 3). Cada consulta usa el JWT del usuario y las políticas
+   RLS limitan el acceso a sus propias filas. Solo se escriben las columnas
+   autorizadas al rol `authenticated` (migraciones 0002 y 0004):
+     profiles        -> first_name, last_name, phone, avatar_url (solo archivo propio)
      worker_profiles -> profession, description, experience_years,
                         service_radius_km, availability_status,
                         service_zone_id, pricing_mode, base_rate_bob
-   verification_status and account_type are never sent from the client.
+   El cliente nunca envía verification_status ni account_type.
    -------------------------------------------------------------------------- */
 
 interface WorkerProfileRow {
@@ -36,14 +36,14 @@ interface WorkerProfileRow {
   verification_note: string | null
   service_zone_id: string | null
   pricing_mode: PricingMode | null
-  /** numeric is returned as number or string depending on precision. */
+  /** numeric se devuelve como número o cadena según la precisión. */
   base_rate_bob: number | string | null
 }
 
 const WORKER_COLUMNS =
   'id, profession, description, experience_years, service_radius_km, availability_status, verification_status, verification_note, service_zone_id, pricing_mode, base_rate_bob'
 
-/** Maximum categories per worker. Enforced by the database (trigger + RPC); mirrored here for the UI. */
+/** Máximo de categorías por trabajador. La base de datos impone el límite con un disparador y una RPC. La interfaz aplica el mismo límite. */
 export const MAX_WORKER_CATEGORIES = 5
 
 const AVATAR_BUCKET = 'avatars'
@@ -54,7 +54,7 @@ function normalizePhone(phone: string): string | null {
   return value === '' ? null : value
 }
 
-/** Object path inside the avatars bucket, only if the URL points to the caller's own folder. */
+/** Ruta del objeto en el bucket avatars, válida solo si la URL apunta a la carpeta del usuario actual. */
 function ownAvatarPath(url: string | undefined, userId: string): string | null {
   if (!url) return null
   const encoded = /\/storage\/v1\/object\/public\/avatars\/([^?#]+)$/.exec(url)?.[1]
@@ -71,7 +71,7 @@ export const profileService = {
       .eq('id', userId)
       .select('id')
     if (error) throw securityError(error, 'No se pudieron guardar tus datos. Inténtalo de nuevo.')
-    // RLS hides foreign rows instead of failing: 0 rows means nothing was saved.
+    // RLS oculta las filas de otros usuarios sin devolver un error. Cero filas indica que no se guardaron cambios.
     if (!data || data.length !== 1) throw toDataError({ message: 'profile_not_found' })
   },
 
@@ -114,7 +114,7 @@ export const profileService = {
         availability_status: input.availability,
         service_zone_id: input.serviceZoneId,
         pricing_mode: input.pricingMode,
-        // The database rejects a rate together with 'quote' (CHECK constraint).
+        // La restricción CHECK de la base de datos rechaza una tarifa cuando el modo es 'quote'.
         base_rate_bob: input.pricingMode === 'quote' ? null : input.baseRateBob,
       })
       .eq('id', userId)
@@ -123,7 +123,7 @@ export const profileService = {
     if (!data || data.length !== 1) throw toDataError({ message: 'worker_profile_not_found' })
   },
 
-  /** Atomically replaces the caller's categories (RPC `set_worker_categories`, SECURITY INVOKER). */
+  /** Reemplaza de forma atómica las categorías del usuario actual (RPC `set_worker_categories`, SECURITY INVOKER). */
   async setWorkerCategories(categoryIds: string[]): Promise<string[]> {
     const client = requireSupabase()
     const { data, error } = await client.rpc('set_worker_categories', { p_category_ids: categoryIds })
@@ -131,7 +131,7 @@ export const profileService = {
     return ((data as string[] | null) ?? []).slice().sort()
   },
 
-  /** Same catalogue as the rest of the app (single query in categoriesService). */
+  /** Catálogo compartido por toda la aplicación, obtenido con una única consulta en categoriesService. */
   listActiveCategories(): Promise<CatalogCategory[]> {
     return categoriesService.getAll()
   },
@@ -181,14 +181,14 @@ export const profileService = {
       .eq('id', userId)
       .select('id')
     if (error || !data || data.length !== 1) {
-      // Do not leave orphan files when the profile could not be updated.
+      // Retira el archivo cargado para evitar que quede huérfano si el perfil no se pudo actualizar.
       await client.storage.from(AVATAR_BUCKET).remove([path])
       throw securityError(error ?? { message: 'profile_not_found' }, 'No se pudo guardar la foto de perfil.')
     }
 
     const previousPath = ownAvatarPath(previousUrl, userId)
     if (previousPath && previousPath !== path) {
-      // Best effort: a leftover old file is harmless and can be cleaned later.
+      // La limpieza se intenta sin bloquear el flujo. El archivo anterior que quede puede retirarse después.
       await client.storage.from(AVATAR_BUCKET).remove([previousPath])
     }
     return 'updated'

@@ -4,7 +4,7 @@ const CURRENCY_SYMBOL: Record<Money['currency'], string> = {
   BOB: 'Bs',
 }
 
-/** "Bs 80" / "Bs 1.250,50" (Bolivian format). */
+/** "Bs 80" / "Bs 1.250,50" (formato boliviano). */
 export function formatMoney({ amount, currency }: Money): string {
   const value = new Intl.NumberFormat('es-BO', { maximumFractionDigits: 2 }).format(amount)
   return `${CURRENCY_SYMBOL[currency]} ${value}`

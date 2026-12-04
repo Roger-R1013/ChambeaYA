@@ -12,20 +12,20 @@ import type {
 import { DOCUMENT_MIME_TYPES, IMAGE_MIME_TYPES, buildStoragePath, prepareImage, validateUploadFile } from '@/utils/files'
 
 /* --------------------------------------------------------------------------
-   Certificates and identity documents (migration 0005).
-   - Files go to PRIVATE buckets under `<auth.uid()>/...`; tables only keep the
-     storage path. Nothing is public and nothing is stored in Base64.
-   - Owners open files with short-lived signed URLs via Storage RLS.
-   - The client can NEVER mark anything as verified: review_status and
-     verification_status are set by the ChambeaYA! review team.
-   - Images are re-encoded before upload to remove metadata (e.g. GPS).
+   Certificados y documentos de identidad (migración 0005).
+   - Los archivos se guardan en buckets privados bajo `<auth.uid()>/...`. Las
+     tablas solo guardan la ruta. Los archivos no son públicos ni se almacenan en Base64.
+   - Las políticas RLS de Storage permiten que el titular use URL firmadas de corta duración.
+   - El cliente no puede marcar archivos como verificados. El equipo de revisión
+     de ChambeaYA! establece review_status y verification_status.
+   - Se vuelven a codificar las imágenes antes de cargarlas para retirar los metadatos, como GPS.
    -------------------------------------------------------------------------- */
 
 const CERTIFICATES_BUCKET = 'worker-certificates'
 const IDENTITY_BUCKET = 'identity-documents'
 const SIGNED_URL_TTL_SECONDS = 60
 
-/** Maximum certificates per worker. Enforced by a database trigger; mirrored for the UI. */
+/** Máximo de certificados por trabajador. Lo impone un disparador de la base de datos y la interfaz aplica el mismo límite. */
 export const MAX_CERTIFICATES = 10
 
 export const IDENTITY_DOCUMENT_KINDS: IdentityDocumentKind[] = ['id_front', 'id_back', 'selfie']
@@ -71,12 +71,12 @@ async function signedUrl(bucket: string, path: string): Promise<string> {
 
 async function removeFiles(bucket: string, paths: string[]): Promise<void> {
   if (paths.length === 0) return
-  // Best effort: an orphan private file is not exposed and can be cleaned later.
+  // Se intenta la limpieza sin bloquear el flujo. Si queda un archivo privado huérfano, sigue protegido y puede retirarse más adelante.
   await requireSupabase().storage.from(bucket).remove(paths)
 }
 
 export const verificationService = {
-  /* ------------------------------ Certificates ------------------------------ */
+  /* ------------------------------ Certificados ------------------------------ */
 
   async listCertificates(userId: string): Promise<WorkerCertificate[]> {
     const client = requireSupabase()
@@ -133,7 +133,7 @@ export const verificationService = {
     return signedUrl(CERTIFICATES_BUCKET, path)
   },
 
-  /* --------------------------- Identity documents --------------------------- */
+  /* --------------------------- Documentos de identidad --------------------------- */
 
   async listIdentityDocuments(userId: string): Promise<IdentityDocument[]> {
     const client = requireSupabase()
@@ -150,8 +150,8 @@ export const verificationService = {
   },
 
   /**
-   * Uploads (or replaces) one identity image. Only allowed by RLS while the
-   * worker is 'unverified' or 'rejected'.
+   * Carga o reemplaza una imagen de identidad. RLS solo lo permite si el
+   * trabajador está en estado 'unverified' o 'rejected'.
    */
   async uploadIdentityDocument(
     userId: string,
@@ -185,7 +185,7 @@ export const verificationService = {
     return signedUrl(IDENTITY_BUCKET, path)
   },
 
-  /** Sends the request to MANUAL review. Never marks the identity as verified. */
+  /** Envía la solicitud a revisión manual. El envío deja la identidad pendiente de verificación. */
   async submitIdentityVerification(): Promise<VerificationStatus> {
     const client = requireSupabase()
     const { data, error } = await client.rpc('submit_identity_verification')

@@ -1,8 +1,8 @@
--- Apply after 0011. Renew a live session independently of its latest GPS fix.
+-- Aplicar después de 0011. Renueva una sesión activa con independencia de su última lectura de GPS.
 begin;
 
--- A prior application may already have installed the heartbeat. Keep it only
--- when its contract and implementation match, including the authorization guard.
+-- Una ejecución anterior puede haber instalado la señal de actividad (heartbeat). Se conserva
+-- solo si coinciden su contrato y su implementación, incluido el control de autorización.
 do $migration$
 declare
   v_existing_oid oid := pg_catalog.to_regprocedure('public.heartbeat_service_journey(uuid,uuid)');

@@ -1,5 +1,5 @@
--- Run as database owner in a disposable local database after migration 0014.
--- This transaction creates synthetic fixtures and rolls back all changes.
+-- Ejecutar como propietario en una base local desechable después de aplicar la migración 0014.
+-- La transacción crea datos de prueba sintéticos y revierte todos los cambios.
 begin;
 set local plpgsql.check_asserts = on;
 
@@ -45,7 +45,7 @@ begin
   insert into public.worker_locations (worker_id, lat, lng, source)
   values (w, -17.78331, -63.18211, 'manual'), (newcomer, -17.78332, -63.18212, 'manual');
 
-  -- Four arrivals, one cancelled journey, one pending request, one rejected request.
+  -- Cuatro llegadas, un recorrido cancelado, una solicitud pendiente y una rechazada.
   for i in 1..7 loop
     insert into public.service_requests (id, client_id, worker_id, category_id,
       client_name, worker_name, category_name, description, requested_date, requested_time)

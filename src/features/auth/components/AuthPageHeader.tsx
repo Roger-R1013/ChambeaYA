@@ -8,7 +8,7 @@ export interface AuthPageHeaderProps {
   title: string
   description: ReactNode
   backTo?: string
-  /** Small label above the title, e.g. a step indicator. */
+  /** Etiqueta breve sobre el título, como un indicador de paso. */
   eyebrow?: string
 }
 

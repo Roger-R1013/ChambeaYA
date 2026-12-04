@@ -28,7 +28,7 @@ export function AvatarUploader({ user }: { user: User }) {
   const draft = useAsyncData(loadDraft, { refreshKey: photoRevision })
   const isBusy = status.kind === 'busy'
 
-  // Release the local preview URL when it changes or the component unmounts.
+  // Libera la URL local de vista previa cuando cambia o se desmonta el componente.
   useEffect(() => {
     if (!preview) return
     return () => URL.revokeObjectURL(preview)

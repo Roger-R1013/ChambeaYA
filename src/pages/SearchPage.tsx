@@ -64,7 +64,7 @@ export function SearchPage() {
   [query, categoryId, radiusKm, lat, lng])
   const loadCity = useCallback<DirectoryLoader>((offset, signal) =>
     workersService.browse({ scope: 'city', query, categoryId }, offset, signal), [query, categoryId])
-  // City pages stay cached across scope changes and reload only when the visible city view needs them.
+  // Las páginas de resultados de ciudad se conservan en caché al cambiar de alcance. Se recargan cuando la vista de ciudad visible las necesita.
   const zone = useDirectoryPages(loadLocal, JSON.stringify([query, lat, lng, radiusKm]), true)
   const city = useDirectoryPages(scope === 'city' ? loadCity : null, null, scope === 'city')
   const localWorkers = zone.data?.workers ?? NO_WORKERS

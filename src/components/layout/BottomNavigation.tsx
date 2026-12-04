@@ -3,7 +3,7 @@ import { getNavItems, isNavItemActive } from '@/config/navigation'
 import { cn } from '@/lib/cn'
 import type { AccountType } from '@/types/user'
 
-/** Mobile-only bottom tab bar. */
+/** Barra inferior de navegación exclusiva de dispositivos móviles. */
 export function BottomNavigation({ accountType, searchLayout = false }: { accountType?: AccountType | null; searchLayout?: boolean }) {
   const location = useLocation()
   const items = getNavItems(accountType)

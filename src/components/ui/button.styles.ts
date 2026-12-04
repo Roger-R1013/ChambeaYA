@@ -32,7 +32,7 @@ export interface ButtonStyleOptions {
   className?: string
 }
 
-/** Shared by <Button> and link-styled buttons (<Link className={buttonStyles()}>). */
+/** Estilos compartidos por <Button> y los enlaces con aspecto de botón (<Link className={buttonStyles()}>). */
 export function buttonStyles({
   variant = 'primary',
   size = 'md',

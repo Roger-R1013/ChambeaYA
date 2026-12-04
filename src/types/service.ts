@@ -1,6 +1,6 @@
 /**
- * Lifecycle of a hired service. Not used in Stage 1; defined now so the
- * future tracking/requests features share a single source of truth.
+ * Ciclo de vida de un servicio contratado. Se definió en la fase 1 para que
+ * las futuras solicitudes y el seguimiento compartieran el mismo modelo.
  */
 export const SERVICE_STATUS = {
   accepted: 'accepted',
@@ -14,7 +14,7 @@ export const SERVICE_STATUS = {
 
 export type ServiceStatus = (typeof SERVICE_STATUS)[keyof typeof SERVICE_STATUS]
 
-/** Statuses during which the worker's live location is shared with the client. */
+/** Estados en los que se comparte con el cliente la ubicación en tiempo real del trabajador. */
 export const TRACKABLE_STATUSES: readonly ServiceStatus[] = [
   SERVICE_STATUS.onTheWay,
   SERVICE_STATUS.arriving,

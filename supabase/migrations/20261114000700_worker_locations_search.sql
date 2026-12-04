@@ -1,31 +1,31 @@
 -- =============================================================================
--- ChambeaYA! - Migration 0007: worker availability location + geographic search
+-- ChambeaYA! - Migración 0007: ubicación de disponibilidad y búsqueda geográfica
 --
--- STATUS: DRAFT - NOT APPLIED. Requires 0001-0006. Additive and non-destructive.
+-- ESTADO: BORRADOR - SIN APLICAR. Requiere 0001-0006. Migración aditiva y no destructiva.
 --
--- Design decisions:
---   * A BEFORE trigger snaps every point to a ~550 m grid (0.005 deg) before
---     writing it to worker_locations. The table stores the grid point only.
---   * Public results return the grid cell plus a fixed per-worker offset
---     (up to 0.002 deg per axis) to reduce marker overlap. Distances are
---     computed from that public point, so changing the search origin cannot be
---     used to triangulate anything more precise.
---   * Locations are only accepted inside the Santa Cruz metropolitan area.
---   * The location table is owner-only (RLS). Clients only see workers through
---     two SECURITY DEFINER functions that return a fixed set of public columns.
---   * Search is reserved for CLIENT accounts (enforced in the database).
---   * No PostGIS: with a bounding-box prefilter on an index and a Haversine
---     distance this is efficient for the expected volume (thousands of
---     workers in one city). Migrating to PostGIS later only changes this file's
---     functions, not the client API.
---   * This is NOT live tracking (Phase 6): the worker shares a coarse point
---     only when they decide to, and can remove it at any time.
+-- Decisiones de diseño:
+--   * Un disparador BEFORE ajusta cada punto a una cuadrícula de unos 550 m (0.005 grados)
+--     antes de escribirlo en worker_locations. La tabla solo guarda el punto ajustado.
+--   * Los resultados públicos devuelven la celda con un desplazamiento fijo por trabajador
+--     (hasta 0.002 grados por eje) para reducir la superposición de marcadores. La distancia
+--     se calcula desde ese punto público para impedir que un cambio de origen de búsqueda
+--     permita triangular una ubicación más precisa.
+--   * Solo se aceptan ubicaciones dentro del área metropolitana de Santa Cruz.
+--   * RLS reserva el acceso a la tabla de ubicaciones al titular. Los clientes consultan mediante
+--     dos funciones SECURITY DEFINER que devuelven un conjunto fijo de columnas públicas.
+--   * La base de datos reserva la búsqueda a cuentas de cliente.
+--   * El filtro inicial aplica un recuadro sobre un índice y luego calcula la distancia
+--     de Haversine. Esto permite manejar el volumen previsto sin PostGIS (miles de
+--     trabajadores en una ciudad). Una migración posterior a PostGIS solo cambiaría
+--     las funciones de este archivo y conservaría la API del cliente.
+--   * A diferencia del seguimiento en tiempo real (fase 6), se comparte un punto aproximado
+--     cuando el trabajador lo decide y puede retirarlo en cualquier momento.
 -- =============================================================================
 
 begin;
 
 -- ---------------------------------------------------------------------------
--- 1. Worker availability location (coarse, owner-managed)
+-- 1. Ubicación de disponibilidad del trabajador (aproximada y gestionada por el titular)
 -- ---------------------------------------------------------------------------
 create type public.location_source as enum ('device', 'manual');
 
@@ -36,7 +36,7 @@ create table public.worker_locations (
   source     public.location_source not null,
   updated_at timestamptz not null default now(),
 
-  -- Santa Cruz de la Sierra metropolitan area (incl. Warnes, Cotoca, La Guardia, Urubo).
+  -- Área metropolitana de Santa Cruz de la Sierra (incluye Warnes, Cotoca, La Guardia y Urubo).
   constraint worker_locations_service_area check (lat between -18.30 and -17.20 and lng between -63.70 and -62.70)
 );
 
@@ -44,7 +44,7 @@ comment on table public.worker_locations is 'Coarse (~550 m grid) location a wor
 
 create index worker_locations_lat_lng_idx on public.worker_locations (lat, lng);
 
--- Snap to the grid on every write: the exact point never reaches the table.
+-- Ajusta a la cuadrícula en cada escritura. La tabla solo recibe el punto aproximado.
 create or replace function public.coarsen_worker_location()
 returns trigger
 language plpgsql
@@ -68,8 +68,8 @@ alter table public.worker_locations enable row level security;
 revoke all on public.worker_locations from public, anon, authenticated;
 grant select, delete on public.worker_locations to authenticated;
 grant insert (worker_id, lat, lng, source) on public.worker_locations to authenticated;
--- worker_id is included only so PostgREST upserts work; RLS (with check
--- auth.uid() = worker_id) prevents writing a row for anybody else.
+-- worker_id se incluye únicamente para que funcionen los upsert de PostgREST. RLS (WITH CHECK
+-- auth.uid() = worker_id) impide escribir filas de otro usuario.
 grant update (worker_id, lat, lng, source) on public.worker_locations to authenticated;
 
 create policy "worker_locations: owner can read"
@@ -94,9 +94,9 @@ create policy "worker_locations: owner can remove"
   using ((select auth.uid()) = worker_id);
 
 -- ---------------------------------------------------------------------------
--- 2. Helpers
+-- 2. Funciones auxiliares
 -- ---------------------------------------------------------------------------
--- Normalize Unicode, fold accented letters, then lowercase.
+-- Normaliza Unicode, elimina los diacríticos y convierte a minúsculas.
 create or replace function public.search_normalize(p_text text)
 returns text
 language sql
@@ -111,7 +111,7 @@ as $$
   ));
 $$;
 
--- Public point = grid cell + fixed per-worker offset (max +/- 0.002 deg).
+-- Punto público = celda de la cuadrícula + desplazamiento fijo por trabajador (máx. +/- 0.002 grados).
 create or replace function public.public_worker_point(p_worker uuid, p_lat numeric, p_lng numeric, out lat double precision, out lng double precision)
 language sql
 immutable
@@ -121,7 +121,7 @@ as $$
          round((p_lng::double precision + (get_byte(decode(md5(p_worker::text), 'hex'), 1) / 255.0 - 0.5) * 0.004)::numeric, 5)::double precision;
 $$;
 
--- Great-circle distance in km.
+-- Distancia de círculo máximo en kilómetros.
 create or replace function public.haversine_km(p_lat1 double precision, p_lng1 double precision, p_lat2 double precision, p_lng2 double precision)
 returns double precision
 language sql
@@ -141,8 +141,8 @@ revoke execute on function public.search_normalize(text) from public, anon;
 grant execute on function public.search_normalize(text) to authenticated;
 
 -- ---------------------------------------------------------------------------
--- 3. search_workers(): available workers near the client (CLIENTS ONLY)
---    Returns only public columns. Last name is reduced to its initial.
+-- 3. search_workers(): trabajadores disponibles cerca del cliente (solo para clientes)
+--    Devuelve solo columnas públicas y reduce el apellido a su inicial.
 -- ---------------------------------------------------------------------------
 create or replace function public.search_workers(
   p_query       text default null,
@@ -151,7 +151,7 @@ create or replace function public.search_workers(
   p_lng         double precision default null,
   p_radius_km   double precision default 15,
   p_limit       integer default 50,
-  -- false = only 'available'; true = also 'busy'. 'offline' is never returned.
+  -- false = solo 'available'. true = incluye 'busy'. Se excluye siempre 'offline'.
   p_include_busy boolean default false
 )
 returns table (
@@ -197,7 +197,7 @@ begin
   end if;
 
   if v_query is not null then
-    -- Escape LIKE wildcards typed by the user.
+    -- Escapa los comodines de LIKE que escribe el usuario.
     v_pattern := '%' || replace(replace(replace(v_query, '\', '\\'), '%', '\%'), '_', '\_') || '%';
   end if;
   if v_has_origin then
@@ -250,7 +250,7 @@ begin
          and w.experience_years is not null
          and cats.ids is not null
          and (p_category_id is null or p_category_id = any (cats.ids))
-         -- Index-friendly bounding box before the exact distance.
+         -- Aplica un recuadro que aprovecha el índice antes de calcular la distancia exacta.
          and (not v_has_origin
               or (l.lat between p_lat - v_dlat - 0.01 and p_lat + v_dlat + 0.01
                   and l.lng between p_lng - v_dlng - 0.01 and p_lng + v_dlng + 0.01))
@@ -259,7 +259,7 @@ begin
           or public.search_normalize(r.profession) like v_pattern
           or public.search_normalize(r.description) like v_pattern
           or r.search_text like v_pattern)
-     -- Within the client's search radius AND the worker's own service radius.
+     -- Dentro del radio de búsqueda del cliente y del radio de servicio del trabajador.
      and (not v_has_origin or (r.distance_km <= v_radius and r.distance_km <= r.service_radius_km + 0.5))
    order by case when v_has_origin then r.distance_km end asc nulls last,
             r.is_verified desc,
@@ -272,10 +272,10 @@ revoke execute on function public.search_workers(text, text, double precision, d
 grant execute on function public.search_workers(text, text, double precision, double precision, double precision, integer, boolean) to authenticated;
 
 -- ---------------------------------------------------------------------------
--- 4. get_public_worker(): public profile of ONE worker.
---    Clients can open any complete, non-rejected worker; a worker can preview
---    only their own public profile. The point/distance are returned only while
---    the worker is available and sharing a location.
+-- 4. get_public_worker(): perfil público de un trabajador
+--    Los clientes pueden abrir perfiles completos y sin rechazo. Un trabajador solo
+--    puede consultar su propio perfil público. El punto y la distancia se devuelven
+--    únicamente si el trabajador está disponible y comparte su ubicación.
 -- ---------------------------------------------------------------------------
 create or replace function public.get_public_worker(
   p_worker_id uuid,

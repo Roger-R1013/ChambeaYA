@@ -1,4 +1,4 @@
--- ChambeaYA! - 0010: requests, offers and agreements. Apply after 0009.
+-- ChambeaYA! - 0010: solicitudes, ofertas y acuerdos. Aplicar después de 0009.
 begin;
 
 create type public.service_request_status as enum ('pending', 'negotiating', 'accepted', 'rejected', 'cancelled');
@@ -75,7 +75,7 @@ create policy "service_request_addresses: client or hired worker" on public.serv
                or (r.worker_id = (select auth.uid()) and r.status = 'accepted')))
   );
 
--- SECURITY INVOKER: all three reads go through participant RLS and share a snapshot.
+-- SECURITY INVOKER: las tres lecturas aplican las políticas RLS del participante y comparten una instantánea.
 create function public.get_service_request(p_request_id uuid)
 returns jsonb
 language sql stable
@@ -116,7 +116,7 @@ begin
     raise exception 'service_request_invalid_worker' using errcode = '22023';
   end if;
 
-  -- A client-generated UUID stays stable if a successful response is lost.
+  -- El UUID generado por el cliente permanece igual si se pierde una respuesta exitosa.
   if exists (select 1 from public.service_requests r where r.id = p_request_id
                 and r.client_id = v_client and r.worker_id = p_worker_id) then
     return p_request_id;

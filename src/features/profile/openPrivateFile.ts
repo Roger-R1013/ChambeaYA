@@ -1,7 +1,7 @@
 /**
- * Opens a private file through a short-lived signed URL.
- * The tab is opened synchronously (inside the click) so popup blockers allow
- * it, and the URL is assigned once the signed URL is ready.
+ * Abre un archivo privado con una URL firmada de corta duración.
+ * Abre la pestaña de forma síncrona durante el clic para evitar que se bloquee
+ * como ventana emergente, y asigna la URL firmada cuando está disponible.
  */
 export async function openPrivateFile(getUrl: () => Promise<string>): Promise<void> {
   const tab = window.open('', '_blank')

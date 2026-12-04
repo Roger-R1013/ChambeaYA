@@ -6,7 +6,7 @@ type IconButtonVariant = 'ghost' | 'soft' | 'inverse'
 
 export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon: LucideIcon
-  /** Required: icon-only controls must have an accessible name. */
+  /** Requerido: un control que solo muestra un icono debe tener un nombre accesible. */
   label: string
   variant?: IconButtonVariant
   size?: 'sm' | 'md'

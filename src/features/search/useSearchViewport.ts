@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from 'react'
 
-// Tailwind's md breakpoint, shared by the Search-only styles and interactions.
+// Punto de quiebre md de Tailwind, compartido por los estilos y las interacciones de la pantalla Buscar.
 export const SEARCH_MOBILE_MEDIA = '(width < 48rem)'
 
 export function useSearchViewport(layout: RefObject<HTMLDivElement | null>, enabled: boolean) {

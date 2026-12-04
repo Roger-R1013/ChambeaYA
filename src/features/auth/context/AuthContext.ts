@@ -8,7 +8,7 @@ export interface AuthContextValue {
   login: (credentials: LoginCredentials) => Promise<User>
   register: (payload: RegisterPayload) => Promise<RegisterResult>
   selectAccountType: (accountType: AccountType) => Promise<User>
-  /** Reloads `profiles` for the current session (e.g. after editing personal data). */
+  /** Vuelve a cargar `profiles` para la sesión actual, por ejemplo, después de editar los datos personales. */
   refreshProfile: () => Promise<User | null>
   logout: () => Promise<void>
 }

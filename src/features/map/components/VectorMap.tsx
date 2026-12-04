@@ -324,7 +324,7 @@ export function VectorMap({
     <div role="region" aria-label={label}
       className={cn('relative isolate overflow-hidden rounded-lg border border-border/70 bg-surface-muted', className)}>
       {controlsBeforeMap && children}
-      {/* MapLibre supplies position: relative on its own container. */}
+      {/* MapLibre ya aplica position: relative a su propio contenedor. */}
       <div className={cn('absolute inset-0', controlsBeforeMap && 'z-0')}>
         <div ref={container} className="size-full" />
       </div>

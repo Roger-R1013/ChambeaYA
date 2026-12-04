@@ -10,8 +10,8 @@ const LOADING = { status: 'loading', data: null, error: null } as const
 type Loader<T> = (signal: AbortSignal) => Promise<T>
 
 /**
- * Runs an async loader on mount (and when the loader identity changes).
- * Pass a stable loader (module-level function or useCallback).
+ * Ejecuta una carga asíncrona al montar el componente y cuando cambia la identidad de la función de carga.
+ * Usar una función estable, definida en el módulo o mediante useCallback.
  */
 export function useAsyncData<T>(
   loader: Loader<T>,

@@ -62,7 +62,7 @@ export function useJourneyFeed(id: string) {
         } else if (status === 'CLOSED') {
           scheduleRejoin()
         } else {
-          // Let the SDK try its own socket/channel backoff before replacing this subscription.
+          // Permite que el SDK reintente la conexión o el canal con su propia espera antes de sustituir la suscripción.
           rejoinSince ??= Date.now()
         }
       })
@@ -91,7 +91,7 @@ export function useJourneyFeed(id: string) {
         setError(null)
         setValidated(Boolean(snapshot))
         if (snapshot) {
-          // Use the start of the request as a conservative server clock bound for lease expiry.
+          // Usa el inicio de la solicitud como límite conservador del reloj del servidor al calcular cuándo vence la sesión.
           setClockOffset(Date.parse(snapshot.server_time) - sentAt)
           if (rejoinSince !== undefined && lastSuccess - rejoinSince >= TRACKING.realtimeSilenceMs) scheduleRejoin()
           try {

@@ -1,5 +1,5 @@
--- ChambeaYA! - 0011: private service destinations and leased GPS tracking.
--- Apply after 0010. Only journey metadata is published to Realtime.
+-- ChambeaYA! - 0011: destinos privados del servicio y seguimiento GPS con sesión de vigencia limitada.
+-- Aplicar después de 0010. Solo se publican en Realtime los metadatos del recorrido.
 begin;
 
 alter table public.service_request_addresses
@@ -28,7 +28,7 @@ create table public.service_journeys (
 create index service_journeys_expiry_idx on public.service_journeys (lease_until) where status = 'en_route';
 create index service_journeys_worker_lease_idx on public.service_journeys (worker_id, lease_until) where status = 'en_route';
 
--- Only the current session and its latest fix. No API privileges or publication.
+-- Solo la sesión vigente y la última lectura de GPS, sin permisos de API ni publicación.
 create table public.service_journey_fix (
   request_id uuid primary key references public.service_journeys (request_id) on delete cascade,
   session_id uuid not null,
@@ -60,8 +60,8 @@ alter policy "service_request_addresses: client or hired worker" on public.servi
   )
 );
 
--- Keep the 0010 response shape and expose only the journey status as an extra
--- field. Address and offer reads are still subject to caller RLS.
+-- Conserva la estructura de respuesta de 0010 y solo añade el estado del recorrido.
+-- Las consultas de la dirección y de la oferta siguen sujetas a las políticas RLS del usuario que llama.
 create or replace function public.get_service_request(p_request_id uuid)
 returns jsonb
 language sql stable
@@ -78,7 +78,7 @@ as $$
   where r.id = p_request_id;
 $$;
 
--- Each mutation locks the parent first. This serializes GPS, consent and termination.
+-- Cada modificación bloquea primero el registro principal. Así se serializan las operaciones de GPS, consentimiento y finalización.
 create function public.lock_service_journey_request(p_request_id uuid, p_as_worker boolean)
 returns public.service_requests
 language plpgsql
@@ -154,7 +154,7 @@ declare
   v_journey public.service_journeys%rowtype;
   v_now timestamptz;
 begin
-  -- One live trip per worker, including across different accepted requests.
+  -- Un solo recorrido activo por trabajador, incluso entre distintas solicitudes aceptadas.
   perform 1 from public.worker_profiles w where w.id = v_request.worker_id for update;
   v_now := clock_timestamp();
   if p_session_id is null then raise exception 'journey_unavailable' using errcode = '22023'; end if;
@@ -264,8 +264,8 @@ $$;
 create trigger service_requests_close_journey after update of status on public.service_requests
   for each row execute function public.close_journey_on_request_change();
 
--- Schedule from project Cron (owner) every minute. Expired coordinates already
--- become inaccessible through the API even when the scheduled job is absent.
+-- Programar cada minuto desde Cron del proyecto, como propietario. Las coordenadas
+-- vencidas quedan inaccesibles mediante la API incluso sin la tarea programada.
 create function public.purge_inactive_service_journeys()
 returns integer
 language plpgsql

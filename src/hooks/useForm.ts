@@ -10,9 +10,9 @@ export interface UseFormOptions<T extends FormValues> {
 }
 
 /**
- * Minimal typed form state manager.
- * Errors are derived from values; they become visible after a field is
- * blurred or after the first submit attempt (avoids shouting while typing).
+ * Gestiona el estado tipado de un formulario.
+ * Calcula los errores a partir de los valores y los muestra cuando el campo
+ * pierde el foco o tras el primer intento de envío para evitar avisos mientras se escribe.
  */
 export function useForm<T extends FormValues>({ initialValues, validate, onSubmit }: UseFormOptions<T>) {
   const [values, setValues] = useState<T>(initialValues)
@@ -72,7 +72,7 @@ export function useForm<T extends FormValues>({ initialValues, validate, onSubmi
     [errors, onSubmit, values],
   )
 
-  /** Spreads name/value/handlers onto a text-like input. */
+  /** Proporciona el nombre, el valor y los manejadores de eventos a un campo de texto. */
   const getInputProps = useCallback(
     (name: keyof T & string) => ({
       name,

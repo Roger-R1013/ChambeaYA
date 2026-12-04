@@ -29,7 +29,7 @@ export type WorkerDirectoryRow = PublicWorkerRow & {
   positive_percent: number | null
 }
 
-// RPC contracts from migrations 0013 through 0015.
+// Contratos de las RPC de las migraciones 0013 a 0015.
 type WorkerRpcDatabase = {
   public: {
     Tables: Record<never, never>

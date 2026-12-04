@@ -1,20 +1,20 @@
 -- =============================================================================
--- ChambeaYA! - Migration 0004: worker zone, pricing and public profile photo
+-- ChambeaYA! - Migración 0004: zona de trabajo, precios y fotografía pública
 --
--- STATUS: DRAFT - NOT APPLIED. Review before running it in the SQL Editor.
--- Additive and non-destructive: no table, column, row or policy is removed.
+-- ESTADO: BORRADOR - SIN APLICAR. Revisar antes de ejecutar en el editor SQL.
+-- Migración aditiva y no destructiva: no elimina tablas, columnas, registros ni políticas.
 --
---   1. service_zones   -> reference catalogue of work zones in Santa Cruz.
---                          Workers pick a ZONE, never an exact address.
+--   1. service_zones   -> catálogo de referencia de zonas de trabajo en Santa Cruz.
+--                          El trabajador elige una zona, sin indicar su dirección exacta.
 --   2. worker_profiles -> service_zone_id, pricing_mode, base_rate_bob.
---   3. Storage bucket "avatars" (PUBLIC images only, never documents) and
---      owner-only write policies (folder = auth.uid()).
---   4. profiles.avatar_url becomes editable ONLY with a URL that points to an
---      object the user owns in the "avatars" bucket.
+--   3. Bucket "avatars" de Storage (solo imágenes públicas, sin documentos) y
+--      políticas de escritura exclusivas del titular (carpeta = auth.uid()).
+--   4. profiles.avatar_url pasa a ser editable solo con una URL que apunte a
+--      un objeto del titular en el bucket "avatars".
 -- =============================================================================
 
 -- ---------------------------------------------------------------------------
--- 1. Work zones (reference data, managed by administrators)
+-- 1. Zonas de trabajo (datos de referencia gestionados por administradores)
 -- ---------------------------------------------------------------------------
 create table public.service_zones (
   id         text primary key,
@@ -38,7 +38,7 @@ create policy "service_zones: anyone can read active"
   to anon, authenticated
   using (is_active);
 
--- Initial list: PLEASE REVIEW names/coverage before applying (idempotent).
+-- Lista inicial: revisar los nombres y la cobertura antes de aplicar (idempotente).
 insert into public.service_zones (id, name, sort_order) values
   ('centro',                'Centro (casco viejo)', 10),
   ('equipetrol',            'Equipetrol',           20),
@@ -62,7 +62,7 @@ on conflict (id) do update
       sort_order = excluded.sort_order;
 
 -- ---------------------------------------------------------------------------
--- 2. Professional details on worker_profiles
+-- 2. Datos profesionales en worker_profiles
 -- ---------------------------------------------------------------------------
 -- per_hour = tarifa por hora, per_job = precio por trabajo, quote = a cotizar.
 create type public.pricing_mode as enum ('per_hour', 'per_job', 'quote');
@@ -70,7 +70,7 @@ create type public.pricing_mode as enum ('per_hour', 'per_job', 'quote');
 alter table public.worker_profiles
   add column service_zone_id text references public.service_zones (id) on update cascade on delete restrict,
   add column pricing_mode    public.pricing_mode,
-  -- Optional reference rate ("desde"), in bolivianos. Not used with 'quote'.
+  -- Tarifa de referencia opcional ("desde"), en bolivianos. No se usa con 'quote'.
   add column base_rate_bob   numeric(10, 2);
 
 alter table public.worker_profiles
@@ -81,14 +81,14 @@ alter table public.worker_profiles
 
 create index worker_profiles_service_zone_idx on public.worker_profiles (service_zone_id);
 
--- Same least-privilege model as 0002: only these new columns become editable.
+-- Mismo modelo de mínimo privilegio que en 0002: solo estas columnas nuevas pasan a ser editables.
 grant update (service_zone_id, pricing_mode, base_rate_bob) on public.worker_profiles to authenticated;
 
 -- ---------------------------------------------------------------------------
--- 3. Storage: public profile photos
---    Path convention: avatars/<auth.uid()>/<file>. Public read via public URL
---    (bucket is public); writes restricted to the owner's own folder.
---    5 MB max, images only. NEVER store identity documents here.
+-- 3. Storage: fotografías públicas de perfil
+--    Convención de ruta: avatars/<auth.uid()>/<file>. Lectura mediante URL pública
+--    (el bucket es público). Solo el titular puede escribir en su propia carpeta.
+--    Máximo 5 MB, solo imágenes. Nunca guardar aquí documentos de identidad.
 -- ---------------------------------------------------------------------------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('avatars', 'avatars', true, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
@@ -116,9 +116,9 @@ create policy "avatars: owner can delete own files"
   using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
 
 -- ---------------------------------------------------------------------------
--- 4. profiles.avatar_url: editable, but only pointing to the caller's own file
---    in the public "avatars" bucket (no arbitrary external URLs, no Base64).
---    Replaces protect_profile_fields() keeping ALL previous checks.
+-- 4. profiles.avatar_url: editable solo si apunta a un archivo propio del usuario
+--    en el bucket público "avatars". Excluye URL externas arbitrarias y Base64.
+--    Sustituye protect_profile_fields() y conserva todas las comprobaciones anteriores.
 -- ---------------------------------------------------------------------------
 grant update (avatar_url) on public.profiles to authenticated;
 
@@ -139,9 +139,9 @@ begin
     end if;
 
     if new.avatar_url is distinct from old.avatar_url and new.avatar_url is not null then
-      -- Expected: https://<project-ref>.supabase.co/storage/v1/object/public/avatars/<uid>/<file>
-      -- The host is pinned to Supabase (H1): external domains could track viewers.
-      -- If a custom domain is configured later, add it to this pattern.
+      -- Formato esperado: https://<project-ref>.supabase.co/storage/v1/object/public/avatars/<uid>/<file>
+      -- El host se restringe a Supabase (H1) porque dominios externos podrían rastrear a los visitantes.
+      -- Si más adelante se configura un dominio propio, añadirlo a este patrón.
       v_object := substring(new.avatar_url from '^https://[a-z0-9]{20}\.supabase\.co/storage/v1/object/public/avatars/([^?#]+)$');
       if v_object is null
          or split_part(v_object, '/', 1) <> old.id::text

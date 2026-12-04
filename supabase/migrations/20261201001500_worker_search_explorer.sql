@@ -1,4 +1,4 @@
--- 0015: shared directory matching, exact area counts and ranked pages.
+-- 0015: criterios de búsqueda compartidos en el directorio, conteos exactos por área y páginas ordenadas.
 begin;
 
 create function public.match_worker_directory(
@@ -61,7 +61,7 @@ begin
       and (p_category_id is null or p_category_id = any (cats.ids))
       and ((not p_city_only and l.worker_id is not null)
            or (p_city_only and exists (
-             -- The original zone catalogue also contains neighbouring municipalities.
+             -- El catálogo original de zonas también contiene municipios vecinos.
              select 1 from public.worker_profiles wp
              join public.service_zones z on z.id = wp.service_zone_id and z.is_active
              where wp.id = w.id and z.id in (
@@ -79,7 +79,7 @@ begin
 end;
 $$;
 
--- Keep the existing contract, including its sort order, limits and privileges.
+-- Mantiene el contrato existente, incluido el orden, los límites y los permisos.
 create or replace function public.search_workers(
   p_query text default null, p_category_id text default null,
   p_lat double precision default null, p_lng double precision default null,
@@ -100,7 +100,7 @@ as $$
   limit least(greatest(coalesce(p_limit, 50), 1), 100);
 $$;
 
--- Reuse one aggregate for both public reputation and directory rankings.
+-- Reutiliza el mismo cálculo agregado para la reputación pública y la clasificación del directorio.
 create function public.worker_directory_reputation(p_worker_ids uuid[])
 returns table (
   worker_id uuid, completed_services bigint, rating_count bigint, average_rating numeric, positive_percent numeric
@@ -168,7 +168,7 @@ begin
     select m.*, rep.completed_services, rep.rating_count, rep.average_rating, rep.positive_percent,
            row_number() over (order by
              (m.availability_status = 'available') desc, (rep.rating_count > 0) desc,
-             -- Wilson lower bound (95%) for the observed proportion of positive ratings.
+             -- Límite inferior de Wilson (95 %) para la proporción observada de calificaciones positivas.
              (share.p + 1.96 ^ 2 / (2 * n.ratings)
                - 1.96 * sqrt((share.p * (1 - share.p) + 1.96 ^ 2 / (4 * n.ratings)) / n.ratings))
                / (1 + 1.96 ^ 2 / n.ratings) desc nulls last,

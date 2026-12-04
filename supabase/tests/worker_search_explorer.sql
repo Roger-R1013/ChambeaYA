@@ -1,4 +1,4 @@
--- Run as the owner in a disposable local database after 0015.
+-- Ejecutar como propietario en una base local desechable después de aplicar 0015.
 begin;
 set local plpgsql.check_asserts = on;
 
@@ -34,7 +34,7 @@ begin
   select w.id, case when w.n in (35, 36) then -17.71 else -17.7833 end, -63.1821, 'manual'
   from unnest(workers) with ordinality w(id, n) where w.n <= 36;
 
-  -- A single 5-star rating versus a longer record with one 3-star rating.
+  -- Una sola calificación de 5 estrellas frente a un historial más largo con una de 3 estrellas.
   for i in 1..12 loop
     request_id := gen_random_uuid();
     insert into public.service_requests (id, client_id, worker_id, category_id, client_name,

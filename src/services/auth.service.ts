@@ -7,14 +7,14 @@ import { requireSupabase, setSessionPersistence, supabase } from '@/lib/supabase
 import type { AccountType, LoginCredentials, RegisterPayload, User } from '@/types/user'
 
 /* --------------------------------------------------------------------------
-   Supabase Auth implementation (Stage 2).
-   - Passwords are only sent to Supabase Auth; nothing is stored manually.
-   - The authoritative account type is `profiles.account_type` (database),
-     never the user-editable auth metadata.
+   Implementación de Supabase Auth (fase 2).
+   - Las contraseñas solo se envían a Supabase Auth. No se guardan manualmente.
+   - El tipo de cuenta válido proviene de `profiles.account_type` en la base de
+     datos, ya que el usuario puede editar los metadatos de autenticación.
    -------------------------------------------------------------------------- */
 
 export interface SignUpOutcome {
-  /** null when email confirmation is required before the first session. */
+  /** null cuando se debe confirmar el correo antes de iniciar la primera sesión. */
   session: Session | null
   authUser: SupabaseUser | null
 }
@@ -52,7 +52,7 @@ function normalizePhone(phone: string): string {
   return phone.replace(/[\s-]/g, '')
 }
 
-/** Where the confirmation email link sends the user back (must be allow-listed in Supabase). */
+/** Destino del enlace de confirmación de correo. Debe estar en la lista de URL permitidas de Supabase. */
 function emailRedirectUrl(): string {
   return window.location.origin + ROUTES.publicHome
 }
@@ -72,14 +72,14 @@ function mapProfile(row: ProfileRow, authUser: SupabaseUser): User {
   }
 }
 
-/** Removes data left by the Stage 1 mock (it never contained passwords). */
+/** Elimina los datos de prueba que dejó la fase 1. Esos datos nunca incluyeron contraseñas. */
 function clearLegacyMockData(): void {
   try {
     localStorage.removeItem(STORAGE_KEYS.users)
     localStorage.removeItem(STORAGE_KEYS.session)
     sessionStorage.removeItem(STORAGE_KEYS.session)
   } catch {
-    // Storage unavailable (private mode): nothing to clean.
+    // Si el almacenamiento no está disponible, por ejemplo, en modo privado, se omite la limpieza.
   }
 }
 
@@ -132,7 +132,7 @@ const supabaseAuthService: AuthService = {
         password,
         options: {
           emailRedirectTo: emailRedirectUrl(),
-          // Sanitised and validated by public.handle_new_user(); only 'client' | 'worker' accepted.
+          // public.handle_new_user() sanea y valida el valor. Solo acepta 'client' | 'worker'.
           data: {
             first_name: firstName.trim(),
             last_name: lastName.trim(),
@@ -143,8 +143,8 @@ const supabaseAuthService: AuthService = {
         },
       })
       if (error) throw error
-      // With email confirmation enabled, an existing address returns a user without identities
-      // (Supabase hides account existence). Report it instead of a false "check your inbox".
+      // Con la confirmación por correo activa, una dirección existente devuelve un usuario sin identidades
+      // porque Supabase oculta la existencia de la cuenta. Informar el caso evita pedir que se revise un correo que no se envió.
       if (data.user && data.user.identities?.length === 0) {
         throw new Error('Ya existe una cuenta registrada con este correo. Inicia sesión o recupera tu contraseña.')
       }
@@ -198,8 +198,8 @@ const supabaseAuthService: AuthService = {
 
   async logout() {
     if (!supabase) return
-    // scope 'local': closes this device only. auth-js removes the local session
-    // even if the network call fails, so the user is never left signed in.
+    // Con el alcance 'local', se cierra la sesión de este dispositivo. auth-js elimina la sesión local
+    // aunque falle la solicitud de red, para que el usuario no quede conectado.
     await supabase.auth.signOut({ scope: 'local' })
   },
 }

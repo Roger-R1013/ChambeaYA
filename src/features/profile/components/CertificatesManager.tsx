@@ -270,7 +270,7 @@ function CertificateItem({ certificate, onDeleted }: { certificate: WorkerCertif
   )
 }
 
-/** Worker certificates stored in the PRIVATE bucket `worker-certificates`. */
+/** Certificados del trabajador almacenados en el bucket privado `worker-certificates`. */
 export function CertificatesManager({ userId }: { userId: string }) {
   const state = useCertificates(userId)
   const [showForm, setShowForm] = useState(false)

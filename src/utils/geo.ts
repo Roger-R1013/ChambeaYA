@@ -6,7 +6,7 @@ function toRadians(degrees: number): number {
   return (degrees * Math.PI) / 180
 }
 
-/** Great-circle distance in kilometers (Haversine formula). */
+/** Distancia de círculo máximo en kilómetros (fórmula de Haversine). */
 export function haversineDistanceKm(from: GeoPoint, to: GeoPoint): number {
   const dLat = toRadians(to.lat - from.lat)
   const dLng = toRadians(to.lng - from.lng)
@@ -16,7 +16,7 @@ export function haversineDistanceKm(from: GeoPoint, to: GeoPoint): number {
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(a))
 }
 
-/** MapLibre expects coordinates as [lng, lat]. */
+/** MapLibre espera las coordenadas en el orden [lng, lat]. */
 export function toLngLat(point: GeoPoint): LngLatTuple {
   return [point.lng, point.lat]
 }

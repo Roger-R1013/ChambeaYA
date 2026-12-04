@@ -45,9 +45,9 @@ export interface ProfileMenuProps {
   onLogout: () => void
   onEditProfile: () => void
   onSettings: () => void
-  /** Only provided for workers. */
+  /** Disponible únicamente para trabajadores. */
   onEditProfessional?: () => void
-  /** Only provided for workers. */
+  /** Disponible únicamente para trabajadores. */
   onVerification?: () => void
   onAdministration?: () => void
 }

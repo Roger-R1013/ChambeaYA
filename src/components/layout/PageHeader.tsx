@@ -7,7 +7,7 @@ import { cn } from '@/lib/cn'
 export interface PageHeaderProps {
   title: string
   description?: string
-  /** Path to navigate back to; when omitted no back button is shown. */
+  /** Ruta de regreso. Si se omite, el botón para volver queda oculto. */
   backTo?: string
   actions?: ReactNode
   className?: string

@@ -4,7 +4,7 @@ import { cn } from '@/lib/cn'
 
 export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
   leftIcon?: LucideIcon
-  /** Interactive element rendered inside the right edge (e.g. visibility toggle). */
+  /** Elemento interactivo situado en el extremo derecho, como el botón para alternar la visibilidad. */
   rightSlot?: ReactNode
   invalid?: boolean
   ref?: Ref<HTMLInputElement>

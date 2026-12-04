@@ -6,7 +6,7 @@ export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElemen
   ref?: Ref<HTMLTextAreaElement>
 }
 
-/** Multi-line counterpart of <Input>; same borders, focus ring and states. */
+/** Control multilínea equivalente a <Input>: comparte bordes, indicador de foco y estados. */
 export function Textarea({ invalid = false, className, ref, rows = 5, ...rest }: TextareaProps) {
   return (
     <textarea

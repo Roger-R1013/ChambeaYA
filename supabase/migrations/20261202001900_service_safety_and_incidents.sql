@@ -85,7 +85,7 @@ begin
   if tg_op='UPDATE' then
     if old.status not in ('pending','negotiating') or new.status in ('cancelled','rejected') then return new; end if;
   end if;
-  -- Production entry points already require the proper Auth account and participant.
+  -- Los puntos de entrada de producción ya exigen la cuenta de Auth correspondiente y que pertenezca a un participante.
   if auth.uid() is null then return new; end if;
   perform public.security_pair_lock(new.client_id,new.worker_id);
   select w.verification_status into v_status from public.worker_profiles w where w.id=new.worker_id for share;

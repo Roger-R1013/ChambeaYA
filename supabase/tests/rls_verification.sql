@@ -1,21 +1,21 @@
 -- =============================================================================
--- ChambeaYA! - RLS / privileges verification (reproducible)
+-- ChambeaYA! - Verificación reproducible de RLS y privilegios
 --
--- HOW TO RUN: Supabase Dashboard > SQL Editor > paste this file > Run.
--- Requires migrations 0001-0003 applied.
+-- EJECUCIÓN: Supabase Dashboard > SQL Editor > pegar este archivo > Run.
+-- Requiere que estén aplicadas las migraciones 0001-0003.
 --
--- What it does:
---   1. Creates 3 TEMPORARY test users (emails rls-*@test.chambeaya.invalid).
---   2. Impersonates the `anon` and `authenticated` roles exactly like the
---      Data API does (role + request.jwt.claims) and runs allowed/forbidden ops.
---   3. Deletes the test users (cascade removes their profiles).
---   4. Returns a table: every row must have passed = true.
+-- Operaciones de la prueba:
+--   1. Crea tres usuarios temporales de prueba (correos rls-*@test.chambeaya.invalid).
+--   2. Adopta los roles `anon` y `authenticated` como lo hace la Data API
+--      (role + request.jwt.claims) y ejecuta operaciones permitidas y prohibidas.
+--   3. Elimina los usuarios de prueba y sus perfiles en cascada.
+--   4. Devuelve una tabla. Cada fila debe mostrar passed = true.
 --
--- Only rows belonging to the rls-*@test.chambeaya.invalid test accounts are
--- created/deleted. No real data is touched.
+-- Solo se crean o eliminan filas de las cuentas de prueba rls-*@test.chambeaya.invalid.
+-- Los datos reales quedan fuera de la prueba.
 -- =============================================================================
 
--- Clean leftovers of a previous interrupted run (test accounts only).
+-- Limpia restos de una ejecución interrumpida, únicamente de las cuentas de prueba.
 delete from auth.users where email like 'rls-%@test.chambeaya.invalid';
 
 drop table if exists pg_temp._rls_results;
@@ -35,7 +35,7 @@ select u.id, 'authenticated', 'authenticated', 'rls-' || u.label || '@test.chamb
        '{}'::jsonb, now(), now()
   from _rls_users u;
 
--- Impersonation helper: NULL -> anon, otherwise authenticated user with that id.
+-- Auxiliar para adoptar el rol: NULL usa anon. Un ID usa authenticated con ese usuario.
 create or replace function pg_temp.act_as(p_uid uuid) returns void language plpgsql as $$
 begin
   if p_uid is null then
@@ -48,7 +48,7 @@ begin
 end;
 $$;
 
--- p_expect: 'denied' (error OR 0 rows) | 'one' (exactly 1 row) | 'some' (>= 1 row)
+-- p_expect: 'denied' (error o 0 filas) | 'one' (exactamente 1 fila) | 'some' (>= 1 fila)
 create or replace function pg_temp.expect(p_name text, p_uid uuid, p_sql text, p_expect text)
 returns void language plpgsql as $$
 declare
@@ -82,14 +82,14 @@ declare
   w uuid := (select id from _rls_users where label = 'worker');
   x uuid := (select id from _rls_users where label = 'attacker');
 begin
-  -- Sign-up trigger -------------------------------------------------------
+  -- Disparador de registro --------------------------------------------------
   insert into _rls_results (check_name, passed, detail) values
     ('Trigger: perfil de cliente creado', exists (select 1 from public.profiles where id = c and account_type = 'client'), ''),
     ('Trigger: perfil de trabajador + worker_profile', exists (select 1 from public.worker_profiles where id = w), ''),
     ('Trigger: rol "admin" en metadata se ignora', exists (select 1 from public.profiles where id = x and account_type is null), ''),
     ('Trigger: trabajador nace "unverified"', exists (select 1 from public.worker_profiles where id = w and verification_status = 'unverified'), '');
 
-  -- Anonymous -------------------------------------------------------------
+  -- Usuario anónimo ---------------------------------------------------------
   perform pg_temp.expect('anon NO lee profiles', null, 'select * from public.profiles', 'denied');
   perform pg_temp.expect('anon NO lee worker_profiles', null, 'select * from public.worker_profiles', 'denied');
   perform pg_temp.expect('anon NO lee worker_categories', null, 'select * from public.worker_categories', 'denied');
@@ -97,7 +97,7 @@ begin
   perform pg_temp.expect('anon NO usa directorio publico', null, 'select * from public.get_public_workers()', 'denied');
   perform pg_temp.expect('anon NO llama set_account_type', null, $q$select public.set_account_type('worker')$q$, 'denied');
 
-  -- Client ----------------------------------------------------------------
+  -- Cliente ----------------------------------------------------------------
   perform pg_temp.expect('cliente lee solo su perfil', c, 'select * from public.profiles', 'one');
   perform pg_temp.expect('cliente NO lee perfil ajeno', c, format('select * from public.profiles where id = %L', w), 'denied');
   perform pg_temp.expect('cliente edita su nombre/telefono', c, format($q$update public.profiles set first_name = 'Cliente2', phone = '70000000' where id = %L$q$, c), 'one');
@@ -114,7 +114,7 @@ begin
   perform pg_temp.expect('cliente NO usa set_worker_categories', c, $q$select public.set_worker_categories(array['plumbing'])$q$, 'denied');
   perform pg_temp.expect('cliente NO inserta categorias', c, $q$insert into public.categories (id, name) values ('hack', 'Hack')$q$, 'denied');
 
-  -- Worker ----------------------------------------------------------------
+  -- Trabajador -------------------------------------------------------------
   perform pg_temp.expect('trabajador edita su perfil profesional', w, format(
     $q$update public.worker_profiles set profession = 'Plomero', description = 'Reparación de fugas, instalación de sanitarios y cañerías.', experience_years = 5, availability_status = 'available' where id = %L$q$, w), 'one');
   perform pg_temp.expect('trabajador NO se auto-verifica', w, format($q$update public.worker_profiles set verification_status = 'verified' where id = %L$q$, w), 'denied');
@@ -126,19 +126,19 @@ begin
   perform pg_temp.expect('trabajador NO asigna categorias a otro', w, format($q$insert into public.worker_categories (worker_id, category_id) values (%L, 'plumbing')$q$, c), 'denied');
   perform pg_temp.expect('trabajador lee solo su worker_profile', w, 'select * from public.worker_profiles', 'one');
 
-  -- Attacker (no account type yet) ---------------------------------------
+  -- Actor que intenta acceder sin tipo de cuenta ---------------------------
   perform pg_temp.expect('NO existe rol admin (set_account_type admin)', x, $q$select public.set_account_type('admin')$q$, 'denied');
   perform pg_temp.expect('usuario sin rol elige rol una vez', x, $q$select public.set_account_type('client')$q$, 'one');
   perform pg_temp.expect('usuario NO elige rol por segunda vez', x, $q$select public.set_account_type('worker')$q$, 'denied');
 
-  -- Public directory ------------------------------------------------------
+  -- Directorio público -----------------------------------------------------
   perform pg_temp.expect('directorio muestra trabajador completo', c, format('select 1 from public.get_public_workers() where id = %L', w), 'one');
   perform pg_temp.expect('directorio NO muestra clientes', c, format('select 1 from public.get_public_workers() where id = %L', c), 'denied');
   perform pg_temp.expect('directorio filtra por categoria', c, format($q$select 1 from public.get_public_workers('plumbing') where id = %L$q$, w), 'one');
 end;
 $$;
 
--- Directory never exposes private columns (phone/email). proargnames includes the TABLE output columns.
+-- El directorio excluye columnas privadas (teléfono y correo). proargnames incluye las columnas de salida de TABLE.
 insert into _rls_results (check_name, passed, detail)
 select 'directorio sin columnas privadas',
        not exists (
@@ -149,14 +149,14 @@ select 'directorio sin columnas privadas',
        ),
        '';
 
--- RLS enabled on every app table.
+-- RLS habilitada en todas las tablas de la aplicación.
 insert into _rls_results (check_name, passed, detail)
 select 'RLS activo en ' || c.relname, c.relrowsecurity, ''
   from pg_class c join pg_namespace n on n.oid = c.relnamespace
  where n.nspname = 'public' and c.relkind = 'r'
    and c.relname in ('profiles', 'worker_profiles', 'categories', 'worker_categories');
 
--- Cleanup test accounts (cascade removes profiles / worker data).
+-- Elimina las cuentas de prueba. Los perfiles y datos de trabajadores se eliminan en cascada.
 delete from auth.users where id in (select id from _rls_users);
 
 select n, passed, check_name, detail from _rls_results order by n;

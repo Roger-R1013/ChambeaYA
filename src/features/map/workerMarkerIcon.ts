@@ -7,8 +7,8 @@ function escapeHtml(value: string): string {
 }
 
 /**
- * Marker for a worker at their APPROXIMATE public point. Built as a divIcon
- * (no image assets, every value HTML-escaped).
+ * Marcador del punto público aproximado del trabajador, construido como divIcon.
+ * Cada valor se escapa para HTML y el marcador prescinde de archivos de imagen.
  */
 export function workerMarkerIcon(worker: NearbyWorker, selected: boolean): DivIcon {
   const name = getFullName(worker)

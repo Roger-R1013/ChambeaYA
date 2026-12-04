@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  // Edge Functions run on Deno, not in the browser bundle.
+  // Las Edge Functions se ejecutan en Deno y quedan fuera del paquete del navegador.
   globalIgnores(['dist', 'supabase/functions']),
   {
     files: ['**/*.{ts,tsx}'],

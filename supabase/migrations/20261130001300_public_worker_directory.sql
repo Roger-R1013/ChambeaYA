@@ -1,4 +1,4 @@
--- 0013: anonymous access to the existing professional directory contracts.
+-- 0013: acceso anónimo a los contratos existentes del directorio profesional.
 begin;
 
 create view public.worker_directory_profiles as
@@ -12,7 +12,7 @@ left join public.service_zones z on z.id = w.service_zone_id and z.is_active
 where w.verification_status <> 'rejected'
   and w.profession is not null and w.description is not null and w.experience_years is not null;
 
--- Internal projection. Only the RPCs below and the reputation RPCs use it.
+-- Proyección interna utilizada únicamente por las siguientes RPC y las de reputación.
 revoke all on public.worker_directory_profiles from public, anon, authenticated, service_role;
 
 create or replace function public.search_workers(

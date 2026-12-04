@@ -1,13 +1,13 @@
 import { createClient, type SupportedStorage } from '@supabase/supabase-js'
 
 /* --------------------------------------------------------------------------
-   Single Supabase client for the whole app (do NOT create others).
+   Cliente único de Supabase para toda la aplicación.
 
-   - Only PUBLIC keys are accepted (anon JWT or sb_publishable_...). Access to
-     data is protected by Row Level Security in the database.
-   - If the environment is not configured, `supabase` is null and
-     `supabaseConfigError` explains what is missing. The UI must show that
-     message instead of crashing or pretending to be connected.
+   - Solo se aceptan claves públicas (JWT anon o sb_publishable_...).
+     Las políticas de nivel de fila (RLS) protegen los datos en la base de datos.
+   - Si falta la configuración del entorno, `supabase` es null y
+     `supabaseConfigError` explica el motivo. La interfaz debe mostrar el aviso
+     para indicar que no hay conexión y evitar que la aplicación falle.
    -------------------------------------------------------------------------- */
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL?.trim() ?? ''
@@ -25,7 +25,7 @@ function detectConfigError(): string | null {
   } catch {
     return 'VITE_SUPABASE_URL no es una URL válida.'
   }
-  // Defence in depth: refuse secret keys that would grant full database access.
+  // Defensa en profundidad: rechaza las claves secretas que darían acceso completo a la base de datos.
   if (SUPABASE_ANON_KEY.startsWith('sb_secret_') || isServiceRoleJwt(SUPABASE_ANON_KEY)) {
     return 'La clave configurada es secreta (service_role). Usa únicamente la clave pública anon/publishable en el frontend.'
   }
@@ -44,9 +44,9 @@ function isServiceRoleJwt(key: string): boolean {
 }
 
 /* --------------------------------------------------------------------------
-   "Recordar sesión": Supabase stores its session under one key. This adapter
-   writes it to localStorage (persistent) or sessionStorage (until the tab is
-   closed) depending on the user's choice. No passwords are ever stored.
+   "Recordar sesión": Supabase guarda la sesión bajo una sola clave. Según
+   la elección del usuario, este adaptador la guarda en localStorage (persistente)
+   o sessionStorage (hasta cerrar la pestaña). No se guardan contraseñas.
    -------------------------------------------------------------------------- */
 
 const PERSISTENCE_KEY = 'chambeaya.auth.persistence'
@@ -63,7 +63,7 @@ function prefersPersistentSession(): boolean {
   return safeStorage('local')?.getItem(PERSISTENCE_KEY) !== 'session'
 }
 
-/** Call before signing in. `true` keeps the session after closing the browser. */
+/** Llamar antes de iniciar sesión. `true` conserva la sesión después de cerrar el navegador. */
 export function setSessionPersistence(remember: boolean): void {
   safeStorage('local')?.setItem(PERSISTENCE_KEY, remember ? 'local' : 'session')
 }
@@ -84,16 +84,16 @@ const rememberAwareStorage: SupportedStorage = {
 
 export const supabaseConfigError: string | null = detectConfigError()
 
-// Captured before auth-js removes the hash after restoring an email sign-up session.
+// Captura el fragmento antes de que auth-js lo retire tras restaurar una sesión de registro por correo.
 export const isSignupConfirmation = (() => {
   const params = new URLSearchParams(window.location.hash.slice(1))
   return params.has('access_token') && params.get('type') === 'signup'
 })()
 
 /**
- * Error code returned by Supabase in the email-confirmation redirect
- * (e.g. `otp_expired`). Read synchronously at startup, before auth-js
- * processes the URL. Contains no secrets.
+ * Código de error que Supabase devuelve al redirigir desde el enlace de confirmación
+ * de correo, por ejemplo `otp_expired`. Se lee de forma síncrona al iniciar,
+ * antes de que auth-js procese la URL. No contiene secretos.
  */
 export const authRedirectErrorCode: string | null = (() => {
   try {
@@ -112,7 +112,7 @@ export const supabase =
         auth: {
           persistSession: true,
           autoRefreshToken: true,
-          // Processes the tokens in the email-confirmation redirect URL.
+          // Procesa los tokens de la URL de redirección de la confirmación por correo.
           detectSessionInUrl: true,
           storage: rememberAwareStorage,
           storageKey: 'chambeaya.auth',
@@ -122,7 +122,7 @@ export const supabase =
 
 export const isSupabaseConfigured = supabase !== null
 
-/** Returns the client or throws a user-facing (Spanish) configuration error. */
+/** Devuelve el cliente o lanza un error de configuración con un mensaje en español para el usuario. */
 export function requireSupabase() {
   if (!supabase) throw new Error(supabaseConfigError ?? 'La conexión con el servidor no está configurada.')
   return supabase

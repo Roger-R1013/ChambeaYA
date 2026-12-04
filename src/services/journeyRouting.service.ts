@@ -18,7 +18,7 @@ function coordinates(value: unknown): value is LngLatTuple {
     Number.isFinite(value[0]) && Math.abs(value[0]) <= 180 && Number.isFinite(value[1]) && Math.abs(value[1]) <= 90
 }
 
-// Opt-in, same-origin proxy. No browser requests to external routing services.
+// Proxy opcional del mismo origen. El navegador evita hacer solicitudes directas a servicios externos de rutas.
 export const journeyRouting: JourneyRoutingProvider | null = proxy ? {
   async getRoute({ signal, ...input }) {
     try {
@@ -38,7 +38,7 @@ export const journeyRouting: JourneyRoutingProvider | null = proxy ? {
         return { status: 'ready', geometry: data.geometry, distanceMeters: data.distanceMeters, durationSeconds: data.durationSeconds }
       }
     } catch {
-      // A routing failure never interrupts GPS or the map.
+      // Un fallo del cálculo de la ruta no interrumpe el GPS ni el mapa.
     }
     return { status: 'unavailable' }
   },

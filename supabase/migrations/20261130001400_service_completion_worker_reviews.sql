@@ -1,4 +1,4 @@
--- 0014: client-confirmed completion and one review per completed service.
+-- 0014: finalización confirmada por el cliente y una reseña por servicio completado.
 begin;
 
 alter table public.service_requests
@@ -38,7 +38,7 @@ language plpgsql security definer
 set search_path = ''
 as $$
 declare
-  -- Same parent lock used by existing GPS mutations.
+  -- Usa el mismo bloqueo del registro principal que las operaciones de GPS existentes.
   v_request public.service_requests%rowtype := public.lock_service_journey_request(p_request_id, false);
 begin
   if not exists (select 1 from public.profiles p where p.id = auth.uid() and p.account_type = 'client') then
@@ -84,8 +84,8 @@ begin
 end;
 $$;
 
--- The existing request detail stays SECURITY INVOKER; participant RLS still
--- applies to every private table. Only the contracting client sees review state.
+-- El detalle de la solicitud mantiene SECURITY INVOKER. Las políticas RLS del participante
+-- siguen vigentes en cada tabla privada. Solo el cliente contratante ve el estado de la reseña.
 create or replace function public.get_service_request(p_request_id uuid)
 returns jsonb
 language sql stable

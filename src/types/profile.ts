@@ -1,22 +1,22 @@
 import type { Category } from './category'
 import type { WorkerAvailability } from './worker'
 
-/** Mirrors `public.verification_status`. Only the review process can change it. */
+/** Refleja `public.verification_status`. Solo el proceso de revisión puede cambiarlo. */
 export type VerificationStatus = 'unverified' | 'pending' | 'in_review' | 'corrections' | 'verified' | 'rejected'
 
-/** Mirrors `public.pricing_mode` (migration 0004). */
+/** Refleja `public.pricing_mode` (migración 0004). */
 export type PricingMode = 'per_hour' | 'per_job' | 'quote'
 
-/** Category as stored in `public.categories` (single shared type). */
+/** Tipo compartido de la categoría tal como se almacena en `public.categories`. */
 export type CatalogCategory = Category
 
-/** Work zone from `public.service_zones`. Workers pick a zone, never an exact address. */
+/** Zona de trabajo de `public.service_zones`. El trabajador elige una zona, sin indicar una dirección exacta. */
 export interface ServiceZone {
   id: string
   name: string
 }
 
-/** The signed-in worker's own professional profile (`public.worker_profiles`). */
+/** Perfil profesional propio del trabajador con sesión iniciada (`public.worker_profiles`). */
 export interface WorkerProfile {
   id: string
   profession: string | null
@@ -25,11 +25,11 @@ export interface WorkerProfile {
   serviceRadiusKm: number
   availability: WorkerAvailability
   verificationStatus: VerificationStatus
-  /** Reviewer note (e.g. rejection reason). Set only by the review team (migration 0006). */
+  /** Nota de la revisión, por ejemplo, el motivo de rechazo. Solo la escribe el equipo de revisión (migración 0006). */
   verificationNote: string | null
   serviceZoneId: string | null
   pricingMode: PricingMode | null
-  /** Reference ("desde") rate in bolivianos. Only with per_hour / per_job. */
+  /** Tarifa de referencia ("desde") en bolivianos. Solo para per_hour o per_job. */
   baseRateBob: number | null
   categoryIds: string[]
 }
@@ -40,7 +40,7 @@ export interface PersonalInfoInput {
   phone: string
 }
 
-/** Only the columns the database lets a worker edit. */
+/** Columnas que la base de datos permite editar al trabajador. */
 export interface WorkerProfileInput {
   profession: string
   description: string
@@ -52,7 +52,7 @@ export interface WorkerProfileInput {
   baseRateBob: number | null
 }
 
-/** Mirrors `public.professional_document_kind` (migration 0008). */
+/** Refleja `public.professional_document_kind` (migración 0008). */
 export type ProfessionalDocumentKind =
   | 'technical_certificate'
   | 'training_certificate'
@@ -60,7 +60,7 @@ export type ProfessionalDocumentKind =
   | 'employer_recommendation'
   | 'company_employment_certificate'
 
-/** Row of `public.worker_certificates` (file lives in a PRIVATE bucket). */
+/** Fila de `public.worker_certificates`. El archivo se guarda en un bucket privado. */
 export interface WorkerCertificate {
   id: string
   documentKind: ProfessionalDocumentKind | null
@@ -76,12 +76,12 @@ export interface CertificateInput {
   documentKind: ProfessionalDocumentKind
   title: string
   issuer: string
-  /** ISO date (YYYY-MM-DD) or empty. */
+  /** Fecha ISO (YYYY-MM-DD) o valor vacío. */
   issuedOn: string
   file: File
 }
 
-/** Mirrors `public.identity_document_kind`. */
+/** Refleja `public.identity_document_kind`. */
 export type IdentityDocumentKind = 'id_front' | 'id_back' | 'selfie'
 
 export interface IdentityDocument {

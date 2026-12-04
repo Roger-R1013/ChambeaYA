@@ -3,8 +3,8 @@ import { requireSupabase } from '@/lib/supabase'
 import type { Category } from '@/types/category'
 
 /* --------------------------------------------------------------------------
-   Category catalogue from `public.categories` (readable by everyone, only
-   active rows - see migration 0002). Single source for the whole app.
+   Catálogo de `public.categories`, consultable por cualquiera. Solo incluye las filas
+   activas (migración 0002) y es la fuente de datos de toda la aplicación.
    -------------------------------------------------------------------------- */
 
 export interface CategoriesService {

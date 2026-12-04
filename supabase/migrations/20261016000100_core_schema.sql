@@ -1,23 +1,23 @@
 -- =============================================================================
--- ChambeaYA! - Migration 0001: core schema
--- Profiles (clients/workers), professional worker profiles and categories.
--- Security (RLS, grants, RPCs) lives in migration 0002.
+-- ChambeaYA! - Migración 0001: esquema principal
+-- Perfiles de clientes y trabajadores, perfiles profesionales y categorías.
+-- La migración 0002 define la seguridad: RLS, concesión de permisos y RPC.
 -- =============================================================================
 
 -- ---------------------------------------------------------------------------
--- Controlled value sets
+-- Conjuntos de valores permitidos
 -- ---------------------------------------------------------------------------
 create type public.account_type as enum ('client', 'worker');
 
--- Review state of a worker's identity. Never writable by end users.
+-- Estado de revisión de la identidad del trabajador. Los usuarios finales no pueden modificarlo.
 create type public.verification_status as enum ('unverified', 'pending', 'verified', 'rejected');
 
--- available = can take jobs now, busy = temporarily occupied, offline = not available.
--- Values match the existing frontend type `WorkerAvailability`.
+-- available = puede aceptar trabajos, busy = ocupado temporalmente, offline = no disponible.
+-- Los valores coinciden con el tipo `WorkerAvailability` del frontend.
 create type public.availability_status as enum ('available', 'busy', 'offline');
 
 -- ---------------------------------------------------------------------------
--- Shared trigger: keeps updated_at current
+-- Disparador compartido: mantiene actualizado updated_at
 -- ---------------------------------------------------------------------------
 create or replace function public.set_updated_at()
 returns trigger
@@ -31,7 +31,7 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
--- profiles: one row per auth user (private data, owner-only access)
+-- profiles: una fila por usuario de Auth, con datos privados accesibles solo al titular
 -- ---------------------------------------------------------------------------
 create table public.profiles (
   id           uuid primary key references auth.users (id) on delete cascade,
@@ -40,14 +40,14 @@ create table public.profiles (
   full_name    text generated always as (btrim(first_name || ' ' || last_name)) stored,
   phone        text,
   avatar_url   text,
-  -- NULL only for accounts that have not chosen a type yet (e.g. created without metadata).
+  -- NULL solo para cuentas sin tipo elegido, por ejemplo, cuentas creadas sin metadatos.
   account_type public.account_type,
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now(),
 
   constraint profiles_first_name_length check (char_length(btrim(first_name)) between 1 and 60),
   constraint profiles_last_name_length  check (char_length(last_name) <= 60),
-  -- Bolivian mobile: 8 digits starting with 6 or 7, optional 591 prefix (same rule as the frontend).
+  -- Celular boliviano: 8 dígitos que empiezan con 6 o 7, prefijo 591 opcional (misma regla que el frontend).
   constraint profiles_phone_format      check (phone is null or phone ~ '^(\+?591)?[67][0-9]{7}$'),
   constraint profiles_avatar_url_length check (avatar_url is null or char_length(avatar_url) <= 2048)
 );
@@ -62,7 +62,7 @@ create trigger profiles_set_updated_at
   for each row execute function public.set_updated_at();
 
 -- ---------------------------------------------------------------------------
--- worker_profiles: professional data, only for account_type = 'worker'
+-- worker_profiles: datos profesionales, solo para account_type = 'worker'
 -- ---------------------------------------------------------------------------
 create table public.worker_profiles (
   id                  uuid primary key references public.profiles (id) on delete cascade,
@@ -89,7 +89,7 @@ create trigger worker_profiles_set_updated_at
   before update on public.worker_profiles
   for each row execute function public.set_updated_at();
 
--- A worker profile may only exist for a profile whose account_type is 'worker'.
+-- Solo puede existir un perfil profesional si el account_type del perfil es 'worker'.
 create or replace function public.ensure_worker_account()
 returns trigger
 language plpgsql
@@ -111,7 +111,7 @@ create trigger worker_profiles_ensure_worker_account
   for each row execute function public.ensure_worker_account();
 
 -- ---------------------------------------------------------------------------
--- categories: catalogue of trades/professions (reference data)
+-- categories: catálogo de oficios y profesiones (datos de referencia)
 -- ---------------------------------------------------------------------------
 create table public.categories (
   id          text primary key,
@@ -128,7 +128,7 @@ create table public.categories (
 comment on table public.categories is 'Public catalogue of service categories. Managed by administrators only.';
 
 -- ---------------------------------------------------------------------------
--- worker_categories: N:M between workers and categories
+-- worker_categories: relación N:M entre trabajadores y categorías
 -- ---------------------------------------------------------------------------
 create table public.worker_categories (
   worker_id   uuid not null references public.worker_profiles (id) on delete cascade,
@@ -139,7 +139,7 @@ create table public.worker_categories (
 
 create index worker_categories_category_id_idx on public.worker_categories (category_id);
 
--- Max 5 categories per worker (enforced in the database, not only in React).
+-- Máximo de 5 categorías por trabajador. El límite se aplica en la base de datos además de React.
 create or replace function public.enforce_worker_category_limit()
 returns trigger
 language plpgsql
@@ -158,10 +158,10 @@ create trigger worker_categories_enforce_limit
   for each row execute function public.enforce_worker_category_limit();
 
 -- ---------------------------------------------------------------------------
--- Profile bootstrap on sign-up
--- Reads the sign-up metadata ONCE. Metadata is user-controlled, so every value
--- is sanitised and only 'client' / 'worker' are accepted as account types.
--- After creation, profiles.account_type (not user metadata) is authoritative.
+-- Creación del perfil al registrarse
+-- Lee los metadatos del registro una sola vez. Como el usuario controla esos datos,
+-- se sanea cada valor y solo se aceptan 'client' y 'worker' como tipos de cuenta.
+-- Tras la creación, profiles.account_type es la fuente autorizada del tipo de cuenta.
 -- ---------------------------------------------------------------------------
 create or replace function public.handle_new_user()
 returns trigger

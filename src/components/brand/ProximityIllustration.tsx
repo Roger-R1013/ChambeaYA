@@ -11,7 +11,7 @@ interface Bubble {
   src: string
   label: string
   meta: string
-  /** Position as percentage of the container. */
+  /** Posición expresada como porcentaje del contenedor. */
   top: string
   left: string
   delay: string
@@ -27,8 +27,8 @@ const BUBBLES: readonly Bubble[] = [
 const RINGS = ['size-[38%]', 'size-[64%]', 'size-[90%]'] as const
 
 /**
- * Decorative proximity visual: the brand pin surrounded by nearby workers.
- * Purely presentational (aria-hidden); communicates the product concept.
+ * Ilustración decorativa de proximidad: el marcador de la marca rodeado de trabajadores cercanos.
+ * Representa el concepto de la aplicación y se excluye del árbol de accesibilidad con aria-hidden.
  */
 export function ProximityIllustration({ tone = 'onBrand', className }: { tone?: IllustrationTone; className?: string }) {
   const onBrand = tone === 'onBrand'

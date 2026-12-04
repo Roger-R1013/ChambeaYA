@@ -9,8 +9,8 @@ export interface LogoMarkProps {
 }
 
 /**
- * Brand mark: a worker silhouette integrated in a location pin, with an
- * availability dot. Recreated in SVG; replace paths if the official file is provided.
+ * Logotipo de la marca: silueta de un trabajador dentro de un marcador de ubicación
+ * con un punto de disponibilidad. Recreado en SVG; sustituir los trazados si se facilita el archivo oficial.
  */
 export function LogoMark({ className, title }: LogoMarkProps) {
   const gradientId = `logo-gradient-${useId().replace(/[^\w-]/g, '')}`

@@ -1,4 +1,4 @@
-/* Keep the approved desktop layout at Tailwind's md breakpoint. */
+/* Mantiene el diseño de escritorio aprobado a partir del punto de quiebre md de Tailwind. */
 @media (width < 48rem) {
   .search-workspace {
     container-type: size;
@@ -117,7 +117,7 @@
     }
   }
 
-  /* Very little map is visible with the panel fully open on a short screen. */
+  /* Con el panel completamente abierto, apenas se ve el mapa en pantallas de poca altura. */
   @container (height < 10.75rem) {
     .search-map-tools,
     .search-map-summary {
@@ -177,7 +177,7 @@
     }
   }
 
-  /* Temporarily clear space for the active input while the software keyboard is up. */
+  /* Deja espacio temporal para el campo activo mientras se muestra el teclado en pantalla. */
   [data-search-keyboard] .search-professionals-sheet {
     height: var(--sheet-collapsed);
     transition: none;
