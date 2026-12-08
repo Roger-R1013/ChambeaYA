@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { ClipboardCheck, Search, Star } from 'lucide-react'
 import { Section } from '@/components/layout/Section'
@@ -19,6 +20,7 @@ export function HomePage() {
   const { user } = useAuth()
   const { pathname } = useLocation()
   const navigate = useNavigate()
+  const [categoryId, setCategoryId] = useState<string | null>(null)
   const handleViewProfile = (worker: NearbyWorker) => navigate(buildWorkerDetailPath(worker.id, pathname))
 
   return (
@@ -26,7 +28,7 @@ export function HomePage() {
       <HomeHero user={user} />
 
       <div className="container-app mt-7 flex flex-col gap-9 md:mt-9 md:px-0 md:gap-11">
-        <ServiceCategories />
+        <ServiceCategories selectedId={categoryId} onCategoryChange={setCategoryId} />
         {pathname === ROUTES.publicHome && (
           <Section id="how-it-works" title="Cómo funciona ChambeaYA!">
             <ol className="grid gap-3 sm:grid-cols-3">
@@ -45,10 +47,10 @@ export function HomePage() {
 
         <Section
           id="featured-workers"
-          title="Profesionales destacados"
+          title="Profesionales disponibles"
           description="Profesionales disponibles en Santa Cruz de la Sierra."
         >
-          <FeaturedWorkers onViewProfile={handleViewProfile} />
+          <FeaturedWorkers categoryId={categoryId} onViewProfile={handleViewProfile} />
         </Section>
       </div>
     </div>

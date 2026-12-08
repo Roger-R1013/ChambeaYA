@@ -5,12 +5,15 @@ import { Alert } from '@/components/ui/Alert'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
+import { Checkbox } from '@/components/ui/Checkbox'
 import { LoadingState } from '@/components/ui/LoadingState'
+import { Select } from '@/components/ui/Select'
 import { ROUTES } from '@/config/routes'
 import { ReviewActions, ReviewFileButton } from '@/features/admin/ReviewActions'
 import { useAdminAccess } from '@/features/admin/useAdminAccess'
 import { useAuth } from '@/features/auth/hooks/useAuth'
-import { DOCUMENT_REVIEW_STATUS, documentKindLabel } from '@/features/profile/professionalDocuments'
+import { PrivateFilePreview } from '@/features/profile/components/PrivateFilePreview'
+import { DOCUMENT_LABELS, DOCUMENT_REVIEW_STATUS, documentKindLabel } from '@/features/profile/professionalDocuments'
 import { VERIFICATION_META } from '@/features/profile/verification'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import {
@@ -37,7 +40,7 @@ const METRICS = [
 
 const SECTIONS = [
   { id: 'documents', label: 'Documentos profesionales' },
-  { id: 'publication', label: 'Copias para publicación' },
+  { id: 'publication', label: 'Publicaciones pendientes' },
   { id: 'history', label: 'Historial documental' },
   { id: 'identity', label: 'Seguridad y expedientes' },
   { id: 'workers', label: 'Trabajadores' },
@@ -99,6 +102,43 @@ function AdminList<T>({ load, refreshKey, empty, children }: {
   )
 }
 
+function DocumentReview({ item, onReviewed }: { item: AdminDocument; onReviewed: () => void }) {
+  const load = useCallback((signal: AbortSignal) => certificatePublication.getAdminConsent(item.id, signal), [item.id])
+  const [revision, setRevision] = useState(0)
+  const consent = useAsyncData(load, { refreshKey: revision })
+  const [opened, setOpened] = useState(false)
+  const [privacy, setPrivacy] = useState(false)
+  const [kind, setKind] = useState(item.document_kind ?? '')
+  const version = consent.data
+  const canApprove = item.file_available && consent.status === 'success' && (!version || (opened && privacy && Boolean(kind)))
+
+  return <>
+    {consent.status === 'loading' && <LoadingState label="Consultando autorización…" />}
+    {consent.status === 'error' && <div className="space-y-2">
+      <Alert>{consent.error.message}</Alert>
+      <Button variant="outline" onClick={() => setRevision((value) => value + 1)}>Reintentar consulta</Button>
+    </div>}
+    {consent.status === 'success' && !version && item.file_available &&
+      <ReviewFileButton label="Ver archivo privado" getUrl={() => adminService.getFileUrl({ documentId: item.id })} />}
+    {version && <fieldset className="space-y-2">
+      <legend className="text-label font-semibold">Aprobación con publicación autorizada</legend>
+      <PrivateFilePreview label="el documento autorizado" buttonLabel="Revisar documento" onOpened={() => setOpened(true)}
+        loadBlob={(signal) => certificatePublication.open({ scope: 'admin', versionId: version }, signal)} />
+      <label className="block text-label">Tipo de documento
+        <Select value={kind} disabled={Boolean(item.document_kind)} onChange={(event) => setKind(event.target.value as typeof kind)}>
+          <option value="">Seleccionar tipo comprobado</option>
+          {Object.entries(DOCUMENT_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </Select>
+      </label>
+      <Checkbox checked={privacy} disabled={!opened} onChange={(event) => setPrivacy(event.target.checked)}
+        label="Comprobé que el documento corresponde al profesional y que puede mostrarse sin revelar información privada." />
+    </fieldset>}
+    <ReviewActions canApprove={canApprove} onReviewed={onReviewed}
+      onReview={(action, details) => adminService.decide(action, item.id, details,
+        { expected: item.review_status, checks: version ? { publication_privacy: privacy, document_kind: kind } : undefined })} />
+  </>
+}
+
 function DocumentItem({ item, history, userId, onReviewed }: {
   item: AdminDocument
   history: boolean
@@ -130,17 +170,16 @@ function DocumentItem({ item, history, userId, onReviewed }: {
       )}
       {history && <DecisionHistory resource={item.id} />}
 
-      {item.file_available ? (
+      {item.file_available && history && (
         <ReviewFileButton label="Ver archivo privado" getUrl={() => adminService.getFileUrl({ documentId: item.id })} />
-      ) : (
+      )}
+      {!item.file_available && (
         <p className="text-caption text-ink-muted">El archivo ya no está disponible.</p>
       )}
       {!history && (
         item.worker_id === userId
           ? <p className="text-caption text-ink-muted">Otro administrador debe revisar este documento.</p>
-          : <ReviewActions canApprove={item.file_available} onReviewed={onReviewed}
-              onReview={(action, details) => adminService.decide(action, item.id, details,
-                { expected: item.review_status })} />
+          : <DocumentReview item={item} onReviewed={onReviewed} />
       )}
     </Card>
   )

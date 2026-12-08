@@ -6,18 +6,21 @@ import { getCategoryIcon } from '../categoryIcons'
 export interface CategoryCardProps {
   category: Category
   onSelect?: (category: Category) => void
+  selected?: boolean
   className?: string
 }
 
-export function CategoryCard({ category, onSelect, className }: CategoryCardProps) {
+export function CategoryCard({ category, onSelect, selected, className }: CategoryCardProps) {
   return (
     <button
       type="button"
+      aria-pressed={selected}
       onClick={() => onSelect?.(category)}
       className={cn(
         'group flex w-full flex-col items-center gap-2.5 rounded-lg p-2 text-center',
         'bg-white ring-1 ring-inset ring-border transition-colors duration-200 hover:bg-primary-50 hover:ring-primary-200 md:ring-0',
         'md:flex-row md:items-center md:gap-3 md:border md:border-border md:p-3.5 md:text-left md:shadow-xs md:hover:border-primary-200 md:hover:shadow-sm',
+        selected && 'bg-primary-50 ring-primary-300 md:border-primary-300',
         className,
       )}
     >

@@ -11,6 +11,7 @@ export function PrivateFilePreview({ load, loadBlob, label, pdf = false, disable
   label: string; disabled?: boolean; buttonLabel?: string; onOpened?: () => void
 }) {
   const [url, setUrl] = useState<string>()
+  const [downloadPdf, setDownloadPdf] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const request = useRef<AbortController | null>(null)
@@ -29,7 +30,10 @@ export function PrivateFilePreview({ load, loadBlob, label, pdf = false, disable
     try {
       if (loadBlob) {
         const blob = await loadBlob(controller.signal)
-        if (!controller.signal.aborted) setUrl(URL.createObjectURL(blob))
+        if (!controller.signal.aborted) {
+          setDownloadPdf(blob.type === 'application/octet-stream')
+          setUrl(URL.createObjectURL(blob))
+        }
       } else if (pdf) await openPrivateFile(load)
       else setUrl(await load())
     } catch (cause) {
@@ -47,10 +51,12 @@ export function PrivateFilePreview({ load, loadBlob, label, pdf = false, disable
         aria-expanded={pdf ? undefined : Boolean(url)} onClick={url ? () => setUrl(undefined) : open}>
         {url ? 'Cerrar documento' : buttonLabel ?? (pdf ? 'Ver PDF' : 'Vista previa')}
       </Button>
-      {url && <img src={url} alt={label} referrerPolicy="no-referrer" className="max-h-64 w-full rounded-md bg-surface-muted object-contain"
+      {url && !downloadPdf && <img src={url} alt={label} referrerPolicy="no-referrer" className="max-h-64 w-full rounded-md bg-surface-muted object-contain"
         onLoad={onOpened}
         onError={() => { setUrl(undefined); setError('No se pudo mostrar la imagen. Vuelve a abrir la vista previa.') }} />}
-      {url && loadBlob && <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-label text-primary-800 underline">Abrir imagen en tamaño completo</a>}
+      {url && downloadPdf && <a href={url} download="certificado.pdf" onClick={onOpened}
+        className="inline-flex min-h-11 items-center text-label text-primary-800 underline">Descargar PDF</a>}
+      {url && loadBlob && !downloadPdf && <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-label text-primary-800 underline">Abrir imagen en tamaño completo</a>}
       {error && <Alert>{error}</Alert>}
     </div>
   )

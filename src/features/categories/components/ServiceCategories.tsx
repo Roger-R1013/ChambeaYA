@@ -6,7 +6,11 @@ import { ROUTES } from '@/config/routes'
 import { useCategories } from '@/features/categories/hooks/useCategories'
 import { CategoryGrid } from './CategoryGrid'
 
-export function ServiceCategories({ title = 'Servicios cerca de ti' }: { title?: string }) {
+export function ServiceCategories({ title = 'Explorar por categoría', selectedId, onCategoryChange }: {
+  title?: string
+  selectedId?: string | null
+  onCategoryChange?: (id: string | null) => void
+}) {
   const navigate = useNavigate()
   const categories = useCategories()
 
@@ -23,7 +27,10 @@ export function ServiceCategories({ title = 'Servicios cerca de ti' }: { title?:
       {categories.status === 'error' ? <Alert>{categories.error.message}</Alert> : <CategoryGrid
         categories={categories.data}
         isLoading={categories.status === 'loading'}
-        onSelect={(category) => navigate(`${ROUTES.search}?category=${encodeURIComponent(category.id)}`)}
+        selectedId={selectedId}
+        onSelect={(category) => onCategoryChange
+          ? onCategoryChange(selectedId === category.id ? null : category.id)
+          : navigate(`${ROUTES.search}?category=${encodeURIComponent(category.id)}`)}
       />}
     </Section>
   )

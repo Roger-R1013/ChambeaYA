@@ -28,7 +28,7 @@ export function ProfileInfoList({ user }: { user: User }) {
             </span>
             <div className="min-w-0">
               <dt className="text-caption text-ink-subtle">{label}</dt>
-              <dd className="truncate text-body font-medium text-ink">{value}</dd>
+              <dd className="text-body font-medium wrap-anywhere text-ink">{value}</dd>
             </div>
           </div>
         ))}

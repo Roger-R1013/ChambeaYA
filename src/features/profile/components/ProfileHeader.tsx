@@ -19,16 +19,14 @@ export function ProfileHeader({ user, compact = false }: { user: User; compact?:
   )
 
   return (
-    <section className="relative overflow-hidden rounded-xl border border-border/70 bg-white shadow-sm">
-      <div className="h-24 bg-brand-gradient sm:h-28" aria-hidden>
-        <div className="size-full bg-[radial-gradient(circle_at_85%_20%,rgb(255_255_255/0.22),transparent_45%)]" />
-      </div>
-      <div className="flex flex-col items-center px-5 pb-6 text-center sm:flex-row sm:items-end sm:gap-5 sm:text-left">
-        <Avatar name={fullName} src={user.avatarUrl} size="xl" className="-mt-12 ring-4 ring-white sm:-mt-10" />
-        <div className="mt-3 flex min-w-0 flex-1 flex-col items-center gap-1.5 sm:items-start">
-          <h1 className="text-title text-ink">{fullName}</h1>
+    <section className="rounded-lg border border-border bg-white p-5 shadow-sm sm:p-6">
+      <div className="flex min-w-0 items-center gap-4 sm:gap-5">
+        <Avatar name={fullName} src={user.avatarUrl} size="xl"
+          className="size-16 rounded-full ring-1 ring-border ring-offset-2 sm:size-24" />
+        <div className="flex min-w-0 flex-col items-start gap-1.5">
+          <h1 className="text-title wrap-anywhere text-ink">{fullName}</h1>
           {user.accountType && (
-            <Badge tone="primary" icon={user.accountType === 'worker' ? BriefcaseBusiness : UserRoundSearch}>
+            <Badge tone="neutral" icon={user.accountType === 'worker' ? BriefcaseBusiness : UserRoundSearch}>
               {ACCOUNT_TYPE_LABELS[user.accountType]}
             </Badge>
           )}

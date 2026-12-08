@@ -58,7 +58,13 @@ const MESSAGES: Record<string, string> = {
   invalid_admin_decision_reasons: 'Revisa los motivos seleccionados y explica cualquier motivo adicional.',
   certificate_copy_unavailable: 'La copia ya no está disponible o el original cambió.',
   certificate_copy_consent_required: 'Confirma la autorización para esta copia.',
-  certificate_copy_preview_required: 'Abre la copia, elige el tipo de documento y confirma las comprobaciones de privacidad.',
+  certificate_copy_preview_required: 'Abre el documento, elige su tipo y confirma las comprobaciones de privacidad.',
+  portfolio_unavailable: 'Esta publicación no está disponible para tu cuenta.',
+  portfolio_changed: 'La publicación cambió. Actualiza la página y vuelve a intentarlo.',
+  portfolio_invalid: 'Revisa el título, la descripción y la cantidad de fotos.',
+  portfolio_photo_unavailable: 'Una fotografía no está disponible. Vuelve a cargarla.',
+  portfolio_post_limit: 'Llegaste al límite de diez publicaciones.',
+  portfolio_invalid_reason: 'Ingresa un motivo de 10 a 500 caracteres.',
   security_file_unavailable: 'El archivo privado ya no está disponible.',
 }
 

@@ -107,7 +107,7 @@ export const verificationService = {
     return ((data ?? []) as CertificateRow[]).map(mapCertificate)
   },
 
-  async addCertificate(userId: string, file: File, uploadId: ReturnType<typeof crypto.randomUUID>): Promise<WorkerCertificate> {
+  async addCertificate(userId: string, file: File, uploadId: ReturnType<typeof crypto.randomUUID>, consent: boolean): Promise<WorkerCertificate> {
     const invalid = validateUploadFile(file, DOCUMENT_MIME_TYPES)
     if (invalid) throw new Error(invalid)
     if (!await matchesDocumentFormat(file)) {
@@ -135,6 +135,7 @@ export const verificationService = {
         document_kind: null,
         title: certificateTitle(file.name),
         storage_path: path,
+        consent_to_publication: consent,
       })
       .select(CERTIFICATE_COLUMNS)
       .single<CertificateRow>()

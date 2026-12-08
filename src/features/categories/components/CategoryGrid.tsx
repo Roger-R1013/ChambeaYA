@@ -6,12 +6,13 @@ export interface CategoryGridProps {
   categories: Category[] | null
   isLoading?: boolean
   onSelect?: (category: Category) => void
+  selectedId?: string | null
 }
 
 const GRID = 'grid grid-cols-4 gap-x-2 gap-y-3 md:grid-cols-4 md:gap-3 lg:grid-cols-4 xl:gap-4'
 const SKELETON_COUNT = 8
 
-export function CategoryGrid({ categories, isLoading = false, onSelect }: CategoryGridProps) {
+export function CategoryGrid({ categories, isLoading = false, onSelect, selectedId }: CategoryGridProps) {
   if (isLoading || !categories) {
     return (
       <div className={GRID} aria-busy="true" aria-label="Cargando categorías">
@@ -29,7 +30,7 @@ export function CategoryGrid({ categories, isLoading = false, onSelect }: Catego
     <ul className={GRID}>
       {categories.map((category) => (
         <li key={category.id}>
-          <CategoryCard category={category} onSelect={onSelect} />
+          <CategoryCard category={category} onSelect={onSelect} selected={selectedId === undefined ? undefined : selectedId === category.id} />
         </li>
       ))}
     </ul>

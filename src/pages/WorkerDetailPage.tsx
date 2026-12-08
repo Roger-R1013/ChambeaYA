@@ -17,6 +17,7 @@ import { withReturnPath } from '@/features/auth/utils/redirect'
 import { useCategories } from '@/features/categories/hooks/useCategories'
 import { PRICING_META } from '@/features/profile/pricing'
 import { PublicProfessionalCertificates } from '@/features/profile/components/PublicProfessionalCertificates'
+import { PortfolioSection } from '@/features/portfolio/PortfolioSection'
 import { AVAILABILITY_META } from '@/features/workers/availability'
 import { WorkerReviewsSection } from '@/features/workers/components/WorkerReviewsSection'
 import { useAsyncData } from '@/hooks/useAsyncData'
@@ -206,6 +207,8 @@ export function WorkerDetailPage() {
           {user?.accountType && user.id !== worker.id && <InteractionReport userId={user.id} target={worker.id} targetName={getFullName(worker)} />}
           <ProfessionalInformation worker={worker} />
           <PublicProfessionalCertificates key={`${worker.id}:${user?.id ?? 'public'}`} workerId={worker.id} />
+          <PortfolioSection key={`portfolio:${worker.id}:${user?.id ?? 'public'}`} workerId={worker.id}
+            canReport={Boolean(user?.accountType === 'client' && user?.id !== worker.id)} />
           <WorkerReviewsSection key={worker.id} workerId={worker.id} />
         </>
       )}

@@ -14,6 +14,7 @@ const HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, x-region, x-supabase-api-version',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Expose-Headers': 'X-Certificate-Format',
   'Cache-Control': 'no-store',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
@@ -31,8 +32,8 @@ function unavailable(status: number, error = 'certificate_copy_unavailable') {
   return Response.json({ error }, { status, headers: HEADERS })
 }
 
-async function downloadCopy(response: Response) {
-  if (!response.ok || !response.body || response.headers.get('content-type')?.split(';')[0] !== 'image/jpeg' ||
+async function downloadCopy(response: Response, mime: 'image/jpeg' | 'application/pdf') {
+  if (!response.ok || !response.body || response.headers.get('content-type')?.split(';')[0] !== mime ||
     Number(response.headers.get('content-length')) > MAX_COPY_BYTES) {
     await response.body?.cancel()
     return null
@@ -47,7 +48,12 @@ async function downloadCopy(response: Response) {
     buffer.set(value, offset)
     offset += value.length
   }
-  return cleanCertificateJpeg(buffer.subarray(0, offset))
+  const bytes = buffer.subarray(0, offset)
+  if (mime === 'image/jpeg') return cleanCertificateJpeg(bytes)
+  const decoder = new TextDecoder()
+  const head = decoder.decode(bytes.subarray(0, 12))
+  const tail = decoder.decode(bytes.subarray(Math.max(0, bytes.length - 2048)))
+  return /^%PDF-[12]\.\d\b/.test(head) && /startxref\s+\d+\s+%%EOF\s*$/.test(tail) ? bytes : null
 }
 
 export async function handleCertificateCopy(request: Request, env: Environment, upstream = fetch) {
@@ -94,16 +100,21 @@ export async function handleCertificateCopy(request: Request, env: Environment, 
       ? rpc('service_certificate_preview', { p_version: version, p_reviewer: viewer, p_record: record })
       : rpc('resolve_certificate_copy', { p_version: version, p_worker: worker ?? null, p_viewer: viewer, p_scope: scope })
     const path = await lookup(false)
-    if (typeof path !== 'string' || !new RegExp(`^${UUID}/${version.toLowerCase()}\\.jpg$`).test(path)) return unavailable(404)
-    const asset = await upstream(`${url}/storage/v1/object/authenticated/${BUCKET}/${path}`, { headers: service, redirect: 'error' })
+    if (typeof path !== 'string') return unavailable(404)
+    const original = new RegExp(`^${UUID}/certificate-${UUID}\\.(jpg|pdf)$`).test(path)
+    if (!original && !new RegExp(`^${UUID}/${version.toLowerCase()}\\.jpg$`).test(path)) return unavailable(404)
+    const bucket = original ? 'worker-certificates' : BUCKET
+    const pdf = original && path.endsWith('.pdf')
+    const asset = await upstream(`${url}/storage/v1/object/authenticated/${bucket}/${path}`, { headers: service, redirect: 'error' })
     if (!asset.ok) {
       await asset.body?.cancel()
       return unavailable([400, 404].includes(asset.status) ? 404 : 502)
     }
-    const jpeg = await downloadCopy(asset)
-    if (!jpeg) return unavailable(422, 'certificate_copy_invalid_image')
+    const file = await downloadCopy(asset, pdf ? 'application/pdf' : 'image/jpeg')
+    if (!file) return unavailable(422, 'certificate_copy_invalid_image')
     if (await lookup(true) !== path) return unavailable(404)
-    return new Response(jpeg, { headers: { ...HEADERS, 'Content-Type': 'image/jpeg', 'Content-Disposition': 'inline' } })
+    return new Response(file, { headers: { ...HEADERS, 'Content-Type': 'application/octet-stream',
+      'X-Certificate-Format': pdf ? 'pdf' : 'jpg', 'Content-Disposition': 'attachment' } })
   } catch {
     return unavailable(502)
   }

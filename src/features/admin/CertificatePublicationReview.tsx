@@ -27,12 +27,12 @@ export function CertificatePublicationReview({ item, onReviewed }: { item: Pendi
       <h3 className="wrap-anywhere text-heading">{item.title}</h3>
       <p className="wrap-anywhere text-label text-ink-muted">{item.worker} · Autorización del {date.format(new Date(item.consented_at))}</p>
     </div>
-    <ReviewFileButton label="Abrir original privado" getUrl={() => adminService.getFileUrl({ documentId: item.document_id })} />
-    <PrivateFilePreview label="la copia autorizada" buttonLabel="Ver copia autorizada" onOpened={() => setPreviewed(true)}
+    {!item.use_original && <ReviewFileButton label="Abrir original privado" getUrl={() => adminService.getFileUrl({ documentId: item.document_id })} />}
+    <PrivateFilePreview label="el documento autorizado" buttonLabel="Ver documento autorizado" onOpened={() => setPreviewed(true)}
       loadBlob={(signal) => certificatePublication.open({ scope: 'admin', versionId: item.id }, signal)} />
     {action === null ? <div className="flex flex-wrap gap-2">
       <Button size="sm" onClick={() => setAction('approve')}>Revisar para publicación</Button>
-      <Button size="sm" variant="outline" onClick={() => setAction('reject')}>Solicitar otra copia</Button>
+      <Button size="sm" variant="outline" onClick={() => setAction('reject')}>Solicitar correcciones</Button>
     </div> : <>
       {approve && <fieldset className="space-y-2">
         <legend className="text-label font-semibold">Comprobaciones para publicar</legend>
@@ -42,13 +42,14 @@ export function CertificatePublicationReview({ item, onReviewed }: { item: Pendi
             {Object.entries(DOCUMENT_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
           </Select>
         </label>
-        <Checkbox disabled={!previewed} label="Comparé la copia con el original aprobado y corresponde al documento y a su titular"
+        <Checkbox disabled={!previewed} label={item.use_original ? 'El documento corresponde al profesional y a la aprobación registrada'
+          : 'Comparé la copia con el original aprobado y corresponde al documento y a su titular'}
           checked={matches} onChange={(event) => setMatches(event.target.checked)} />
-        <Checkbox disabled={!previewed} label="Comprobé que la copia está libre de documentos de identidad, datos privados y códigos que los revelen"
+        <Checkbox disabled={!previewed} label="Comprobé que el archivo está libre de documentos de identidad, datos privados y códigos que los revelen"
           checked={privacy} onChange={(event) => setPrivacy(event.target.checked)} />
       </fieldset>}
       <DecisionForm key={action} action={approve ? 'publication_approve' : 'publication_reject'}
-        label={approve ? 'Aprobar para publicación' : 'Solicitar otra copia'} disabled={approve && !confirmed}
+        label={approve ? 'Aprobar para publicación' : 'Solicitar correcciones'} disabled={approve && !confirmed}
         onDone={onReviewed} onCancel={() => setAction(null)} submit={(details) => certificatePublication.review(item.id, approve, details, confirmed, kind || null)} />
     </>}
   </Card>

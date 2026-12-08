@@ -13,7 +13,8 @@ import { VectorStyleControl } from '@/features/map/components/VectorStyleControl
 import type { VectorStyle } from '@/features/map/vectorStyles'
 import { MapCategorySelect } from '@/features/search/components/MapCategorySelect'
 import { MobileMapControls } from '@/features/search/components/MobileMapControls'
-import { ProfessionalsPanel, type DirectoryScope } from '@/features/search/components/ProfessionalsPanel'
+import { ProfessionalsPanel } from '@/features/search/components/ProfessionalsPanel'
+import type { DirectoryScope } from '@/features/search/components/DirectoryScopeControl'
 import { SearchBar } from '@/features/search/components/SearchBar'
 import type { SearchSheetPosition } from '@/features/search/components/SearchSheetHandle'
 import { useDirectoryPages, type DirectoryLoader } from '@/features/search/useDirectoryPages'
@@ -46,7 +47,7 @@ export function SearchPage() {
   const [scope, setScope] = useState<DirectoryScope>('zone')
   const [sheetPosition, setSheetPosition] = useState<SearchSheetPosition>('collapsed')
   const [selection, setSelection] = useState<{
-    id: string; loader: DirectoryLoader; details: boolean; reveal: boolean
+    id: string; loader: DirectoryLoader; reveal: boolean
   } | null>(null)
 
   const query = (searchParams.get('q') ?? '').trim().slice(0, WORKER_SEARCH_QUERY_MAX_LENGTH)
@@ -69,9 +70,10 @@ export function SearchPage() {
   const city = useDirectoryPages(scope === 'city' ? loadCity : null, null, scope === 'city')
   const localWorkers = zone.data?.workers ?? NO_WORKERS
   const localById = useMemo(() => new Map(localWorkers.map((worker) => [worker.id, worker])), [localWorkers])
-  const localWorkerIds = useMemo(() => new Set(localById.keys()), [localById])
-  const selectedWorker = selection?.loader === loadLocal ? localById.get(selection.id) : undefined
+  const selectedWorker = selection?.loader === loadLocal ? localById.get(selection.id)
+    : scope === 'city' && selection?.loader === loadCity ? city.data?.workers.find((worker) => worker.id === selection.id) : undefined
   const selectedId = selectedWorker?.id
+  const temporaryWorker = selectedWorker && !localById.has(selectedWorker.id) ? selectedWorker : undefined
   const selectedLat = selectedWorker?.location?.lat
   const selectedLng = selectedWorker?.location?.lng
   const reveal = useMemo(() => selection?.reveal && selectedLat !== undefined && selectedLng !== undefined
@@ -79,7 +81,7 @@ export function SearchPage() {
   const focus = useMemo(() => ({ point: viewerPoint ?? DEFAULT_LOCATION.point, zoom: viewerPoint ? 14 : 13 }), [viewerPoint])
 
   const markers = useMemo(() => {
-    const workerMarkers: VectorMarker[] = localWorkers.flatMap((worker) => {
+    const workerMarkers: VectorMarker[] = (temporaryWorker ? [...localWorkers, temporaryWorker] : localWorkers).flatMap((worker) => {
       if (!worker.location) return []
       const name = getFullName(worker)
       return [{
@@ -90,12 +92,12 @@ export function SearchPage() {
     })
     if (viewerPoint) workerMarkers.push({ id: 'viewer', kind: 'viewer', point: viewerPoint, label: 'Tu ubicación' })
     return workerMarkers
-  }, [localWorkers, selectedId, viewerPoint])
+  }, [localWorkers, selectedId, temporaryWorker, viewerPoint])
 
   const onMarkerSelect = useCallback((id: string) => {
-    setSelection({ id, loader: loadLocal, details: true, reveal: !window.matchMedia(SEARCH_MOBILE_MEDIA).matches })
+    setSelection({ id, loader: id === temporaryWorker?.id ? loadCity : loadLocal, reveal: !window.matchMedia(SEARCH_MOBILE_MEDIA).matches })
     setSheetPosition((position) => position === 'collapsed' ? 'middle' : position)
-  }, [loadLocal])
+  }, [loadCity, loadLocal, temporaryWorker?.id])
 
   function updateFilters(changes: Partial<Record<'q' | 'category' | 'radius', string>>) {
     const next = new URLSearchParams(searchParams)
@@ -149,7 +151,7 @@ export function SearchPage() {
       <div id="search-map" className="min-h-0 min-w-0 [container-type:size]">
         <h1 id="search-map-title" className="sr-only">Buscar profesionales</h1>
         <VectorMap label="Mapa de servicios" className="search-map size-full max-md:rounded-none max-md:border-0" style={mapStyle}
-          focus={focus} reveal={reveal} centerReveal markers={markers} onSelect={onMarkerSelect}
+          focus={focus} reveal={reveal} centerReveal revealZoom={15} markers={markers} onSelect={onMarkerSelect}
           noticeClassName="search-map-notice top-auto right-3 bottom-[4.5rem] max-w-sm" controlsBeforeMap>
           <div className="search-map-primary pointer-events-none absolute top-2 right-13 left-2 z-10 flex max-w-lg flex-col gap-1.5 md:top-3 md:right-12 md:left-3">
             <SearchBar key={query} compact id="search-page-input" defaultValue={query}
@@ -206,13 +208,13 @@ export function SearchPage() {
 
       <ProfessionalsPanel position={sheetPosition} onPositionChange={setSheetPosition}
         scope={scope} onScopeChange={changeScope} scopeSummary={scopeSummary}
-        directory={scope === 'zone' ? zone : city} localWorkerIds={localWorkerIds}
-        selection={selection?.details ? selectedWorker : undefined} onClearSelection={() => setSelection(null)}
+        directory={scope === 'zone' ? zone : city}
+        selection={selectedWorker} outsideMapResults={Boolean(temporaryWorker)} onClearSelection={() => setSelection(null)}
         onViewProfile={(worker) => navigate(buildWorkerDetailPath(worker.id, pathname + search + hash))}
         onShowOnMap={(worker) => {
-          if (!localById.has(worker.id)) return
-          setSelection({ id: worker.id, loader: loadLocal, details: false, reveal: true })
-          setSheetPosition('collapsed')
+          if (!worker.location) return
+          setSelection({ id: worker.id, loader: scope === 'city' ? loadCity : loadLocal, reveal: true })
+          setSheetPosition('middle')
         }} />
     </div>
   )

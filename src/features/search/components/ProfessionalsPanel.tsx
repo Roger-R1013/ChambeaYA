@@ -10,7 +10,7 @@ import { cn } from '@/lib/cn'
 import type { NearbyWorker } from '@/types/worker'
 import { SearchSheetHandle, type SearchSheetPosition } from './SearchSheetHandle'
 
-export type DirectoryScope = 'city' | 'zone'
+import { DirectoryScopeControl, type DirectoryScope } from './DirectoryScopeControl'
 
 interface ProfessionalsPanelProps {
   position: SearchSheetPosition
@@ -19,20 +19,15 @@ interface ProfessionalsPanelProps {
   onScopeChange: (scope: DirectoryScope) => void
   scopeSummary: string
   directory: ReturnType<typeof useDirectoryPages>
-  localWorkerIds: ReadonlySet<string>
+  outsideMapResults: boolean
   selection?: NearbyWorker
   onClearSelection: () => void
   onViewProfile: (worker: NearbyWorker) => void
   onShowOnMap: (worker: NearbyWorker) => void
 }
 
-const SCOPES = [
-  { id: 'city', label: 'Toda Santa Cruz' },
-  { id: 'zone', label: 'Destacados de tu zona' },
-] as const
-
 export function ProfessionalsPanel({
-  position, onPositionChange, scope, onScopeChange, scopeSummary, directory, localWorkerIds,
+  position, onPositionChange, scope, onScopeChange, scopeSummary, directory, outsideMapResults,
   selection, onClearSelection, onViewProfile, onShowOnMap,
 }: ProfessionalsPanelProps) {
   const bodyId = useId()
@@ -48,8 +43,7 @@ export function ProfessionalsPanel({
       <ul className="flex flex-col gap-2.5">
         {group.map((worker) => (
           <li key={worker.id}>
-            <WorkerCard worker={worker} compact onViewProfile={onViewProfile}
-              onShowOnMap={localWorkerIds.has(worker.id) ? onShowOnMap : undefined} />
+            <WorkerCard worker={worker} compact onViewProfile={onViewProfile} onShowOnMap={onShowOnMap} />
           </li>
         ))}
       </ul>
@@ -64,20 +58,14 @@ export function ProfessionalsPanel({
       <div id={bodyId} className={cn('search-sheet-body min-h-0 flex-1 flex-col md:flex', position === 'collapsed' ? 'hidden' : 'flex')}>
         <div className="search-sheet-scope shrink-0 border-b border-border/70 px-2.5 pb-2 md:p-3">
           <h2 className="hidden text-heading text-ink md:block">Profesionales destacados</h2>
-          <div className="grid grid-cols-2 gap-1 rounded-lg bg-surface-muted p-1 md:mt-2" role="group" aria-label="Alcance de los destacados">
-            {SCOPES.map(({ id, label }) => (
-              <button key={id} type="button" aria-pressed={scope === id} onClick={() => onScopeChange(id)}
-                className="min-h-11 rounded-md px-1 text-caption leading-tight font-semibold text-ink-muted hover:text-ink aria-pressed:bg-white aria-pressed:text-primary-800 aria-pressed:shadow-sm">
-                {label}
-              </button>
-            ))}
-          </div>
+          <div className="md:mt-2"><DirectoryScopeControl scope={scope} onChange={onScopeChange} zoneLabel="Destacados de tu zona" /></div>
           <p className="mt-1.5 wrap-anywhere text-caption text-ink-muted">{scopeSummary}</p>
         </div>
         <div key={selection?.id ?? scope} aria-busy={directory.isLoading} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-2.5 md:p-3">
           {selection ? (
             <div className="space-y-2.5">
               <h3 className="text-label font-semibold text-ink">Profesional seleccionado en el mapa</h3>
+              {outsideMapResults && <p className="text-caption text-ink-muted">Marcador temporal fuera de los resultados locales cargados.</p>}
               <WorkerCard worker={selection} compact onViewProfile={onViewProfile} />
               <Button variant="secondary" size="sm" onClick={onClearSelection}>Ver todos los resultados</Button>
             </div>

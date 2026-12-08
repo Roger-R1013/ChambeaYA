@@ -123,7 +123,7 @@ export const adminService = {
   },
 
   decide(action: DecisionAction, resource: string, details: DecisionDetails, options: {
-    expected?: string; caseId?: string | null; checks?: Record<string, boolean>; until?: string | null
+    expected?: string; caseId?: string | null; checks?: Record<string, boolean | string>; until?: string | null
   } = {}) {
     return securityRpc<void>('admin_apply_decision', {
       p_event: details.id, p_action: action, p_resource: resource, p_message: details.message,

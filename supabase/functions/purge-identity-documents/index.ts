@@ -64,9 +64,9 @@ Deno.serve(async (request) => {
   const rpc = (name: string, body: unknown) =>
     fetch(`${supabaseUrl}/rest/v1/rpc/${name}`, { method: 'POST', headers, body: JSON.stringify(body) })
 
-  const [dueResponse, evidenceResponse, locationsResponse, photosResponse] = await Promise.all([
+  const [dueResponse, evidenceResponse, locationsResponse, photosResponse, portfolioResponse] = await Promise.all([
     rpc('storage_objects_due_for_purge', {}), rpc('security_evidence_due', {}), rpc('purge_professional_locations', {}),
-    rpc('worker_photo_purge_due', {}),
+    rpc('worker_photo_purge_due', {}), rpc('portfolio_cleanup_batch', {}),
   ])
   if (!dueResponse.ok) {
     console.error('purge: could not list due objects', dueResponse.status)
@@ -119,6 +119,21 @@ Deno.serve(async (request) => {
   // Tras aplicar la retención histórica de identidad, elimina también las referencias a las capturas faciales.
   const faces = await rpc('finalize_security_evidence_purge', { p_paths: [] })
   if (!faces.ok) result.failedBatches++
+
+  if (portfolioResponse.ok) {
+    const entries = await portfolioResponse.json() as { id: string; path: string }[]
+    if (entries.length) {
+      const response = await fetch(`${supabaseUrl}/storage/v1/object/worker-portfolio`, {
+        method: 'DELETE', headers, body: JSON.stringify({ prefixes: entries.map(({ path }) => path) }),
+      })
+      await response.body?.cancel()
+      if (response.ok) {
+        result.filesRemoved += entries.length
+        const finalized = await rpc('portfolio_finish_cleanup', { p_ids: entries.map(({ id }) => id) })
+        if (!finalized.ok) result.failedBatches++
+      } else result.failedBatches++
+    }
+  } else result.failedBatches++
 
   console.log('purge: done', JSON.stringify(result))
   return json(result, result.failedBatches > 0 ? 207 : 200)

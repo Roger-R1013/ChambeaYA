@@ -84,12 +84,15 @@ export function WorkerCard({ worker, onViewProfile, onShowOnMap, compact = false
         )}
         <div className="ml-auto flex flex-wrap justify-end gap-2">
           {onShowOnMap && (
-            <Button variant="secondary" size="sm" className={compact ? 'min-h-11 px-2.5' : undefined} onClick={() => onShowOnMap(worker)} aria-label={`Ver a ${fullName} en el mapa`}>
+            <Button variant="outline" size="sm" leftIcon={MapPin} disabled={!worker.location}
+              className={compact ? 'min-h-11 px-2.5' : undefined} onClick={() => onShowOnMap(worker)}
+              aria-label={worker.location ? `Ver a ${fullName} en el mapa` : 'Ubicación laboral pública no disponible'}>
               Ver en el mapa
             </Button>
           )}
+          {onShowOnMap && !worker.location && <p className="w-full text-right text-caption text-ink-muted">Ubicación pública no disponible</p>}
           <Button
-            variant="secondary"
+            variant={compact ? 'primary' : 'secondary'}
             size="sm"
             className={compact ? 'min-h-11 px-2.5' : undefined}
             rightIcon={ChevronRight}

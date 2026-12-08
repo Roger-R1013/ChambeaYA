@@ -1,5 +1,7 @@
 import type { ProfessionalDocumentKind, VerificationStatus } from '@/types/profile'
 
+export const CERTIFICATE_PUBLICATION_NOTICE = 'Este documento será visible en tu perfil profesional cuando nuestro equipo apruebe su publicación. Antes de autorizarla, comprueba que el archivo esté libre de información personal que no quieras compartir.'
+
 export const DOCUMENT_LABELS: Record<ProfessionalDocumentKind, string> = {
   technical_certificate: 'Certificado técnico o profesional',
   training_certificate: 'Certificado de capacitación',

@@ -9,6 +9,7 @@ import { LoadingState } from '@/components/ui/LoadingState'
 import { Select } from '@/components/ui/Select'
 import { Textarea } from '@/components/ui/Textarea'
 import { ServiceMap, UserLocationMarker } from '@/features/map/components/ServiceMap'
+import { PortfolioModeration } from '@/features/portfolio/PortfolioModeration'
 import { VERIFICATION_META } from '@/features/profile/verification'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { adminService } from '@/services/admin.service'
@@ -42,7 +43,7 @@ type FenceGeometry = { type: 'circle'; lat: number; lng: number; radius_m: numbe
 type Fence = { id: string; name: string; purpose: string; active: boolean; geometry: FenceGeometry; version: number; pending_alerts: number }
 type Report = { id: string; reported_id: string; request_id: string | null; reason: ReportReason; description: string; status: string;
   note: string | null; created_at: string; has_evidence: boolean; preserve_evidence: boolean; reporter: string; reported: string;
-  revision: string; suspension_id: string | null }
+  revision: string; suspension_id: string | null; portfolio_post_id: string | null }
 
 const PAGE_SIZE = 25
 const DASHBOARD = { pending: 'Pendientes', in_review: 'En revisión', corrections: 'Correcciones', approved: 'Aprobados', rejected: 'Rechazados',
@@ -366,10 +367,11 @@ function ReportReview({ item, onReviewed }: { item: Report; onReviewed: () => vo
   const [next, setNext] = useState<(typeof REPORT_DECISIONS)[number]>(item.status === 'reviewing' ? 'needs_info' : 'reviewing')
   const action = `report_${next}` as const
   return <Card padding="md" className="flex flex-col gap-2">
-    <h3 className="text-heading">{REPORT_REASONS[item.reason]}</h3>
+    <h3 className="text-heading">{item.portfolio_post_id ? 'Contenido inapropiado en el portafolio' : REPORT_REASONS[item.reason]}</h3>
     <p className="text-caption text-ink-muted">{item.reporter} informó sobre {item.reported} · {REPORT_STATUS[item.status]} · {date(item.created_at)}</p>
     {item.request_id && <p className="text-caption text-ink-muted">Contratación {item.request_id}</p>}
     <p className="wrap-anywhere whitespace-pre-wrap text-label">{item.description}</p>
+    {item.portfolio_post_id && <PortfolioModeration report={item.id} onRemoved={onReviewed} />}
     {item.note && <p className="text-label">{item.note}</p>}
     {item.has_evidence && <ReviewFileButton label="Abrir evidencia privada" getUrl={() => adminService.getFileUrl({ reportId: item.id })} />}
     {item.has_evidence && <details><summary className="cursor-pointer text-label font-semibold">{item.preserve_evidence ? 'Liberar conservación justificada' : 'Conservar evidencia justificada'}</summary>

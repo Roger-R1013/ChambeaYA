@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Camera, FileText, Paperclip, Trash2 } from 'lucide-react'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
+import { Checkbox } from '@/components/ui/Checkbox'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { certificatePublication, type Publication } from '@/services/certificatePublication.service'
@@ -10,17 +11,16 @@ import { MAX_CERTIFICATES, verificationService } from '@/services/verification.s
 import type { WorkerCertificate } from '@/types/profile'
 import { DOCUMENT_MIME_TYPES, IMAGE_MIME_TYPES, validateUploadFile } from '@/utils/files'
 import { useCertificates } from '../hooks/useVerificationData'
-import { DOCUMENT_REVIEW_STATUS, documentKindLabel } from '../professionalDocuments'
+import { CERTIFICATE_PUBLICATION_NOTICE, DOCUMENT_REVIEW_STATUS, documentKindLabel } from '../professionalDocuments'
 import { PrivateFilePreview } from './PrivateFilePreview'
 import { CertificatePublicationControls } from './CertificatePublicationControls'
 
 type BeginOperation = () => (() => void) | null
-type Upload = { file: File; id: ReturnType<typeof crypto.randomUUID> }
+type Upload = { file: File; id: ReturnType<typeof crypto.randomUUID>; consent: boolean }
 
 const loadMessages = (signal: AbortSignal) => securityRpc<{ document_id: string; message: string }[]>('my_document_decision_messages', {}, signal)
 
-function CertificateItem({ workerId, certificate, onDeleted, beginOperation, disabled, publication, message }: {
-  workerId: string
+function CertificateItem({ certificate, onDeleted, beginOperation, disabled, publication, message }: {
   certificate: WorkerCertificate
   onDeleted: () => void
   beginOperation: BeginOperation
@@ -31,7 +31,10 @@ function CertificateItem({ workerId, certificate, onDeleted, beginOperation, dis
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState('')
-  const review = DOCUMENT_REVIEW_STATUS[certificate.reviewStatus]
+  const review = certificate.reviewStatus === 'verified'
+    ? publication?.current?.visible ? 'Aprobado y publicado' : 'Aprobado y privado'
+    : ['unverified', 'pending', 'in_review'].includes(certificate.reviewStatus) ? 'Pendiente de revisión'
+      : DOCUMENT_REVIEW_STATUS[certificate.reviewStatus].label
   const issuedOn = certificate.issuedOn && new Date(`${certificate.issuedOn}T00:00:00`)
     .toLocaleDateString('es-BO', { day: 'numeric', month: 'short', year: 'numeric' })
   const metadata = [certificate.documentKind && documentKindLabel(certificate.documentKind), certificate.issuer, issuedOn].filter(Boolean)
@@ -60,7 +63,7 @@ function CertificateItem({ workerId, certificate, onDeleted, beginOperation, dis
         <div className="min-w-0">
           <p className="text-label font-semibold break-words text-ink">{certificate.title}</p>
           {metadata.length > 0 && <p className="text-label break-words text-ink-muted">{metadata.join(' · ')}</p>}
-          <p className="text-label text-ink-muted">{certificate.reviewStatus === 'pending' ? 'Pendiente de revisión' : review.label}</p>
+          <p className="text-label text-ink-muted">{review}</p>
         </div>
       </div>
       {message && <Alert tone="info" className="whitespace-pre-wrap wrap-anywhere">{message}</Alert>}
@@ -79,9 +82,9 @@ function CertificateItem({ workerId, certificate, onDeleted, beginOperation, dis
           </div>
         </div>
       )}
-      {!confirming && publication && certificate.reviewStatus === 'verified' && <CertificatePublicationControls
+      {!confirming && publication && (certificate.reviewStatus === 'verified' || publication.current?.status === 'pending') && <CertificatePublicationControls
         key={publication.current ? `${publication.current.id}:${publication.current.status}` : certificate.id}
-        workerId={workerId} documentId={certificate.id} current={publication.current} disabled={disabled}
+        documentId={certificate.id} canAuthorize={certificate.reviewStatus === 'verified'} current={publication.current} disabled={disabled}
         beginOperation={beginOperation} onChanged={publication.reload} />}
     </li>
   )
@@ -99,6 +102,8 @@ export function CertificatesManager({ userId, heading = true, beginOperation, on
   const active = useRef(false)
   const [mutation, setMutation] = useState<'upload' | 'delete' | null>(null)
   const [failed, setFailed] = useState<Upload | null>(null)
+  const [selected, setSelected] = useState<File | null>(null)
+  const [consent, setConsent] = useState(false)
   const [error, setError] = useState('')
   const [uploaded, setUploaded] = useState(false)
   const [publicationRevision, setPublicationRevision] = useState(0)
@@ -108,7 +113,7 @@ export function CertificatesManager({ userId, heading = true, beginOperation, on
   const limitReached = certificates.length >= MAX_CERTIFICATES
   const canUpload = state.status === 'success' && !limitReached && !mutation
 
-  useEffect(() => { onPendingChange?.(Boolean(failed)) }, [failed, onPendingChange])
+  useEffect(() => { onPendingChange?.(Boolean(failed || selected)) }, [failed, selected, onPendingChange])
 
   function beginMutation(kind: 'upload' | 'delete') {
     if (active.current) return null
@@ -133,9 +138,12 @@ export function CertificatesManager({ userId, heading = true, beginOperation, on
     if (!end) return
     setError('')
     try {
-      await verificationService.addCertificate(userId, attempt.file, attempt.id)
+      await verificationService.addCertificate(userId, attempt.file, attempt.id, attempt.consent)
+      setSelected(null)
+      setConsent(false)
       setUploaded(true)
       state.reload()
+      setPublicationRevision((value) => value + 1)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo cargar el documento.')
       setFailed(attempt)
@@ -148,7 +156,14 @@ export function CertificatesManager({ userId, heading = true, beginOperation, on
     if (!canUpload || active.current || !files?.length) return
     if (files.length > 1) { setError('Selecciona un documento a la vez.'); return }
     const file = files[0]
-    if (file) void upload({ file, id: crypto.randomUUID() })
+    if (!file) return
+    const invalid = validateUploadFile(file, DOCUMENT_MIME_TYPES)
+    setError(invalid ?? '')
+    if (invalid) return
+    setSelected(file)
+    setConsent(false)
+    setFailed(null)
+    setUploaded(false)
   }
 
   return (
@@ -169,6 +184,17 @@ export function CertificatesManager({ userId, heading = true, beginOperation, on
             disabled={!canUpload}>Tomar foto</Button>
         </div>
         <p id="certificados-formatos" className="text-label text-ink-muted">PDF, JPG, PNG o WEBP. Hasta 5 MB por documento. También puedes arrastrar un archivo aquí.</p>
+        {selected && !failed && <>
+          <p className="max-w-full text-label font-semibold wrap-anywhere">{selected.name}</p>
+          <p className="text-label text-ink-muted">{CERTIFICATE_PUBLICATION_NOTICE} También puedes enviarlo como privado.</p>
+          <Checkbox label="Autorizo mostrar este documento en mi perfil público" checked={consent} disabled={!canUpload}
+            onChange={(event) => setConsent(event.target.checked)} />
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={!canUpload} isLoading={mutation === 'upload'}
+              onClick={() => upload({ file: selected, id: crypto.randomUUID(), consent })}>Enviar a revisión</Button>
+            <Button variant="ghost" disabled={Boolean(mutation)} onClick={() => { setSelected(null); setConsent(false) }}>Quitar archivo</Button>
+          </div>
+        </>}
         {state.status === 'success' && <p className="text-label font-semibold text-ink">{certificates.length} de {MAX_CERTIFICATES} documentos registrados</p>}
       </div>
       {state.status === 'loading' && <LoadingState label="Cargando documentos profesionales…" />}
@@ -177,18 +203,18 @@ export function CertificatesManager({ userId, heading = true, beginOperation, on
         <Button variant="outline" onClick={state.reload}>Reintentar consulta</Button>
       </div>}
       {error && <Alert>{error}</Alert>}
-      {certificates.some((item) => item.reviewStatus === 'verified') && publications.status === 'error' && <div className="space-y-2">
+      {certificates.length > 0 && publications.status === 'error' && <div className="space-y-2">
         <Alert>No se pudo consultar el estado de publicación.</Alert>
         <Button variant="outline" onClick={() => setPublicationRevision((value) => value + 1)}>Actualizar publicaciones</Button>
       </div>}
       {failed && <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" onClick={() => upload(failed)} disabled={!canUpload}>Reintentar carga</Button>
-        <Button variant="ghost" onClick={() => { setFailed(null); setError('') }}>Descartar archivo</Button>
+        <Button variant="ghost" onClick={() => { setFailed(null); setSelected(null); setConsent(false); setError('') }}>Descartar archivo</Button>
       </div>}
       {uploaded && <p role="status" className="text-label font-semibold text-success-700">Documento cargado. Pendiente de revisión.</p>}
       {limitReached && <p className="text-label text-ink-muted">Para reemplazar un documento, elimina el anterior y selecciona el nuevo archivo.</p>}
       {certificates.length > 0 && <ul className="grid gap-3 sm:grid-cols-2">
-        {certificates.map((certificate) => <CertificateItem key={certificate.id} workerId={userId} certificate={certificate} onDeleted={state.reload}
+        {certificates.map((certificate) => <CertificateItem key={certificate.id} certificate={certificate} onDeleted={state.reload}
           publication={publications.status === 'success' ? { current: publications.data.find((item) => item.document_id === certificate.id),
             reload: () => setPublicationRevision((value) => value + 1) } : undefined}
           message={messages.data?.find((item) => item.document_id === certificate.id)?.message}

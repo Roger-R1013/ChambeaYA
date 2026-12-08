@@ -42,6 +42,7 @@ interface VectorMapProps {
   focus?: { point: GeoPoint; zoom?: number }
   fitPair?: readonly [GeoPoint, GeoPoint]
   reveal?: GeoPoint
+  revealZoom?: number
   centerReveal?: boolean
   noticeClassName?: string
   controlsBeforeMap?: boolean
@@ -142,7 +143,7 @@ function renderMarker(element: HTMLElement, item: VectorMarker) {
 
 export function VectorMap({
   label, className, center = DEFAULT_LOCATION.point, zoom = 13, style, markers = NO_MARKERS,
-  route, focus, fitPair, reveal, centerReveal, noticeClassName, controlsBeforeMap,
+  route, focus, fitPair, reveal, revealZoom, centerReveal, noticeClassName, controlsBeforeMap,
   onSelect, onCenterChange, onMovingChange, onReady, children,
 }: VectorMapProps) {
   const container = useRef<HTMLDivElement>(null)
@@ -252,9 +253,9 @@ export function VectorMap({
 
   useEffect(() => {
     if (map && reveal && (centerReveal || !map.getBounds().contains(toLngLat(reveal)))) {
-      map.easeTo({ center: toLngLat(reveal), duration: 350 })
+      map.easeTo({ center: toLngLat(reveal), zoom: revealZoom, duration: 350 })
     }
-  }, [map, reveal, centerReveal])
+  }, [map, reveal, revealZoom, centerReveal])
 
   useEffect(() => {
     if (!map) return

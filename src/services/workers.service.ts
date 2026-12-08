@@ -61,7 +61,6 @@ function toNearbyWorker(row: PublicWorkerRow, reputation: WorkerReputation | nul
 export interface WorkersService {
   search(params: WorkerSearchParams, signal?: AbortSignal): Promise<NearbyWorker[]>
   browse(filters: DirectoryFilters, offset: number, signal: AbortSignal): Promise<WorkerDirectoryPage>
-  getFeatured(origin: GeoPoint | null, signal?: AbortSignal): Promise<NearbyWorker[]>
   getById(id: string, origin: GeoPoint | null, signal?: AbortSignal): Promise<WorkerDetail | null>
 }
 
@@ -105,10 +104,6 @@ export const workersService: WorkersService = {
         positivePercent: row.positive_percent,
       })),
     }
-  },
-
-  getFeatured(origin, signal) {
-    return workersService.search({ origin, radiusKm: 25, limit: 6 }, signal)
   },
 
   async getById(id, origin, signal) {

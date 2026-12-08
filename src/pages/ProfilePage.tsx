@@ -7,6 +7,7 @@ import { ROUTES } from '@/config/routes'
 import { useAdminAccess } from '@/features/admin/useAdminAccess'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { resolvePostAuthPath } from '@/features/auth/utils/redirect'
+import { PortfolioSection } from '@/features/portfolio/PortfolioSection'
 import { ProfileHeader } from '@/features/profile/components/ProfileHeader'
 import { ProfileInfoList } from '@/features/profile/components/ProfileInfoList'
 import { ProfileMenu } from '@/features/profile/components/ProfileMenu'
@@ -41,7 +42,7 @@ export function ProfilePage() {
   }
 
   const accountOptions = <>
-    <ProfileInfoList user={user} />
+    {isWorker && <ProfileInfoList user={user} />}
     <ProfileMenu
       onLogout={handleLogout}
       onEditProfile={() => navigate(ROUTES.profileEdit)}
@@ -55,8 +56,12 @@ export function ProfilePage() {
     <div className={`container-app flex flex-col gap-5 pt-4 md:pt-8 lg:grid lg:items-start lg:gap-6 ${isWorker
       ? 'lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]'}`}>
       {isWorker ? <WorkerDashboard key={user.id} user={user} accountOptions={accountOptions} /> : <>
-        <ProfileHeader user={user} />
-        <div className="flex flex-col gap-5"><AccountRestrictionMessage key={user.id} />{accountOptions}</div>
+        <div className="lg:col-span-2"><ProfileHeader user={user} /></div>
+        <div className="flex min-w-0 flex-col gap-5">
+          <AccountRestrictionMessage key={user.id} />
+          <ProfileInfoList user={user} />
+        </div>
+        {accountOptions}
       </>}
     </div>
   )
@@ -86,6 +91,7 @@ function WorkerDashboard({ user, accountOptions }: { user: User; accountOptions:
         <WorkerProfessionalSummary state={profile} categories={categories.data ?? []} />
         {accountOptions}
       </div>
+      <div className="min-w-0 lg:col-span-2"><PortfolioSection workerId={user.id} owner /></div>
       {welcome && <WorkDialog title="¡Bienvenido a ChambeaYA!" onDismiss={continueExploring}>
         <p className="text-body font-semibold text-ink">Cuenta de trabajador no habilitada</p>
         <p className="text-body text-ink-muted">Completa tu perfil profesional y verifica tu identidad para que los clientes puedan encontrarte y contratar tus servicios.</p>

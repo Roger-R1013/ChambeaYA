@@ -7,3 +7,7 @@ verify_jwt = false
 [functions.open-certificate-copy]
 # El acceso público verifica la elegibilidad de la copia. Las vistas privadas verifican la sesión con Auth.
 verify_jwt = false
+
+[functions.worker-portfolio]
+# La función valida sesiones con Auth y autoriza la lectura de cada fotografía en PostgreSQL.
+verify_jwt = false
