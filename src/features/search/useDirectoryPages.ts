@@ -106,6 +106,12 @@ export function useDirectoryPages(loader: DirectoryLoader | null, countsKey: str
       const page = await loader(data.nextOffset, controller.signal)
       if (controller.signal.aborted) return
       const workers = new Map(data.workers.map((worker) => [worker.id, worker]))
+      if (page.total !== data.total || page.workers.some((worker) => workers.has(worker.id))) {
+        // Un cambio de disponibilidad o de orden entre páginas invalida las posiciones del listado anterior.
+        setMore(null)
+        setRevision((value) => value + 1)
+        return
+      }
       for (const worker of page.workers) workers.set(worker.id, worker)
       setResult((previous) => previous === current ? {
         ...current,

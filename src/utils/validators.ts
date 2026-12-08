@@ -1,6 +1,6 @@
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
-/** Números móviles de Bolivia: ocho dígitos que empiezan con 6 o 7 y prefijo opcional +591. */
-const BO_PHONE_PATTERN = /^(?:\+?591)?[67]\d{7}$/
+/** Números de contacto que admite el perfil profesional, con prefijo +591 opcional. */
+const BO_PHONE_PATTERN = /^(?:\+?591)?[567]\d{7}$/
 const NAME_PATTERN = /^[\p{L}\s'-]+$/u
 
 export const PASSWORD_MIN_LENGTH = 8

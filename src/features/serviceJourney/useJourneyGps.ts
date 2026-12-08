@@ -6,6 +6,25 @@ import { classifyFix, shouldPublishFix, TRACKING, trackingBackoff, type JourneyF
 type GpsPhase = 'idle' | 'locating' | 'sharing'
 
 const GPS_OPTIONS = { enableHighAccuracy: true, maximumAge: 0, timeout: TRACKING.gpsTimeoutMs }
+const ARRIVAL_REFRESH_ERRORS = new Set(['journey_arrival_fix_stale', 'journey_arrival_low_accuracy', 'journey_arrival_outside_radius'])
+const RESUME_FOR_ARRIVAL = 'Retoma el seguimiento en este dispositivo para confirmar tu llegada.'
+
+function toJourneyFix(position: GeolocationPosition): JourneyFix {
+  const { latitude: lat, longitude: lng, accuracy } = position.coords
+  return { lat, lng, accuracy, timestamp: position.timestamp }
+}
+
+function readArrivalFix(): Promise<JourneyFix> {
+  const geolocation = navigator.geolocation
+  if (!geolocation) return Promise.reject(new Error('Este navegador no permite obtener tu ubicación.'))
+  return new Promise((resolve, reject) => {
+    geolocation.getCurrentPosition((position) => resolve(toJourneyFix(position)), (cause) => {
+      reject(new Error(cause.code === cause.PERMISSION_DENIED
+        ? 'Permite el acceso a tu ubicación en los permisos del navegador y vuelve a intentarlo.'
+        : 'No pudimos actualizar tu ubicación. Busca una mejor señal y vuelve a pulsar He llegado.'))
+    }, GPS_OPTIONS)
+  })
+}
 
 interface ActiveWatch {
   session: string
@@ -141,8 +160,7 @@ export function useJourneyGps(id: string, refresh: () => void, terminated: boole
     let lastValid: JourneyFix | undefined
     function receive(position: GeolocationPosition) {
       if (active.current !== watch) return
-      const { latitude: lat, longitude: lng, accuracy } = position.coords
-      const point = { lat, lng, accuracy, timestamp: position.timestamp }
+      const point = toJourneyFix(position)
       const quality = classifyFix(point, lastValid, Date.now())
       if (quality === 'old') return
       if (quality !== 'valid') {
@@ -202,7 +220,42 @@ export function useJourneyGps(id: string, refresh: () => void, terminated: boole
     }
   }
 
+  async function arrive() {
+    const watch = active.current
+    if (!watch?.started) throw new Error(RESUME_FOR_ARRIVAL)
+    try {
+      try {
+        await serviceJourney.finish(id, 'arrive', watch.session)
+      } catch (cause) {
+        if (!(cause instanceof JourneyError) || !cause.code || !ARRIVAL_REFRESH_ERRORS.has(cause.code)) throw cause
+        const fix = await readArrivalFix()
+        if (active.current !== watch) throw new Error(RESUME_FOR_ARRIVAL, { cause })
+        const quality = classifyFix(fix, watch.sent?.point, Date.now())
+        if (quality === 'imprecise') {
+          throw new Error('No pudimos comprobar tu ubicación con suficiente precisión. Intenta actualizarla.', { cause })
+        }
+        if (quality === 'jump') throw new Error('El GPS mostró un desplazamiento brusco. Espera una nueva lectura y vuelve a intentarlo.', { cause })
+        if (quality === 'valid') {
+          await serviceJourney.publish(id, watch.session, fix)
+          if (active.current !== watch) throw new Error(RESUME_FOR_ARRIVAL, { cause })
+        }
+        // Una publicación puede no aceptarse si ya llegó una lectura del seguimiento.
+        // El servidor comprueba la última lectura guardada de la misma sesión.
+        await serviceJourney.finish(id, 'arrive', watch.session)
+      }
+      if (active.current === watch) {
+        clearWatch()
+        setPhase('idle')
+        setMessage(null)
+      }
+    } finally {
+      // Conserva el seguimiento ante una validación rechazada o una respuesta perdida.
+      refresh()
+    }
+  }
+
   async function finish(action: JourneyEnd) {
+    if (action === 'arrive') return arrive()
     const current = clearWatch()
     setPhase('idle')
     setMessage(null)

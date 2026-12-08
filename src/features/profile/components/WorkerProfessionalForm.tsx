@@ -1,14 +1,13 @@
 import { useState } from 'react'
-import { BriefcaseBusiness, Coins, MapPin, Save } from 'lucide-react'
+import { BriefcaseBusiness, Coins, Save } from 'lucide-react'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { FormField } from '@/components/ui/FormField'
 import { Input } from '@/components/ui/Input'
-import { Select } from '@/components/ui/Select'
 import { Textarea } from '@/components/ui/Textarea'
 import { useForm } from '@/hooks/useForm'
 import { MAX_WORKER_CATEGORIES, profileService } from '@/services/profile.service'
-import type { CatalogCategory, PricingMode, ServiceZone, WorkerProfile } from '@/types/profile'
+import type { CatalogCategory, PricingMode, WorkerProfile } from '@/types/profile'
 import { PRICING_META } from '../pricing'
 import {
   DESCRIPTION_MAX,
@@ -20,7 +19,6 @@ import {
   validateWorkerProfessional,
   type WorkerProfessionalValues,
 } from '../validation'
-import { AvailabilitySelector } from './AvailabilitySelector'
 import { CategorySelector } from './CategorySelector'
 import { PricingModeSelector } from './PricingModeSelector'
 
@@ -28,9 +26,7 @@ export interface WorkerProfessionalFormProps {
   userId: string
   profile: WorkerProfile
   categories: CatalogCategory[]
-  zones: ServiceZone[]
   onSaved: () => void
-  canConfigureLocation?: boolean
 }
 
 function sameIds(a: string[], b: string[]): boolean {
@@ -46,8 +42,7 @@ function SectionTitle({ title, description }: { title: string; description: stri
   )
 }
 
-export function WorkerProfessionalForm({ userId, profile, categories, zones, onSaved,
-  canConfigureLocation = profile.verificationStatus === 'verified' }: WorkerProfessionalFormProps) {
+export function WorkerProfessionalForm({ userId, profile, categories, onSaved }: WorkerProfessionalFormProps) {
   const [categoryIds, setCategoryIds] = useState<string[]>(profile.categoryIds)
   const [categoriesTouched, setCategoriesTouched] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -56,7 +51,7 @@ export function WorkerProfessionalForm({ userId, profile, categories, zones, onS
 
   const form = useForm<WorkerProfessionalValues>({
     initialValues: toWorkerProfessionalValues(profile),
-    validate: (values) => validateWorkerProfessional(values, canConfigureLocation),
+    validate: (values) => validateWorkerProfessional(values, false),
     onSubmit: async (values) => {
       setSaved(false)
       setCategoriesTouched(true)
@@ -67,9 +62,6 @@ export function WorkerProfessionalForm({ userId, profile, categories, zones, onS
         profession: values.profession,
         description: values.description,
         experienceYears: Number(values.experienceYears),
-        serviceRadiusKm: Number(values.serviceRadiusKm),
-        availability: canConfigureLocation ? values.availability : 'offline',
-        serviceZoneId: canConfigureLocation ? values.serviceZoneId : profile.serviceZoneId,
         pricingMode,
         baseRateBob: requiresRate(pricingMode) ? parseRate(values.baseRateBob) : null,
       })
@@ -156,60 +148,6 @@ export function WorkerProfessionalForm({ userId, profile, categories, zones, onS
         </FormField>
       </div>
 
-      {canConfigureLocation && <><SectionTitle
-        title="Zona de cobertura"
-        description="Elige tu zona base. Nunca mostramos tu dirección exacta a los clientes."
-      />
-
-      <div className="grid gap-5 sm:grid-cols-2">
-        <FormField id="worker-zone" label="Zona de trabajo" required error={form.getError('serviceZoneId')}>
-          {({ invalid, ...control }) => (
-            <Select
-              {...control}
-              name="serviceZoneId"
-              value={form.values.serviceZoneId}
-              onChange={(event) => {
-                setSaved(false)
-                form.setFieldValue('serviceZoneId', event.target.value)
-              }}
-              onBlur={form.handleBlur}
-              invalid={invalid}
-              leftIcon={MapPin}
-              disabled={form.isSubmitting || zones.length === 0}
-            >
-              <option value="" disabled>
-                {zones.length === 0 ? 'No hay zonas disponibles' : 'Selecciona una zona'}
-              </option>
-              {zones.map((zone) => (
-                <option key={zone.id} value={zone.id}>
-                  {zone.name}
-                </option>
-              ))}
-            </Select>
-          )}
-        </FormField>
-        <FormField
-          id="worker-radius"
-          label="Radio de trabajo (km)"
-          required
-          error={form.getError('serviceRadiusKm')}
-          hint="Distancia máxima que recorres desde tu zona."
-        >
-          {({ invalid, ...control }) => (
-            <Input
-              {...control}
-              {...form.getInputProps('serviceRadiusKm')}
-              invalid={invalid}
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={50}
-              step={1}
-            />
-          )}
-        </FormField>
-      </div></>}
-
       <SectionTitle
         title="Precio orientativo"
         description="Es una referencia para el cliente. El precio final lo acuerdan según cada trabajo."
@@ -250,18 +188,7 @@ export function WorkerProfessionalForm({ userId, profile, categories, zones, onS
         </FormField>
       )}
 
-      <SectionTitle title={canConfigureLocation ? 'Disponibilidad y categorías' : 'Categorías'}
-        description={canConfigureLocation ? 'Indica si puedes tomar trabajos ahora y en qué rubros.' : 'Selecciona los rubros de tus servicios.'} />
-
-      {canConfigureLocation && <AvailabilitySelector
-        name="worker-availability"
-        value={form.values.availability}
-        onChange={(value) => {
-          setSaved(false)
-          form.setFieldValue('availability', value)
-        }}
-        disabled={form.isSubmitting}
-      />}
+      <SectionTitle title="Categorías" description="Selecciona los rubros de tus servicios." />
 
       <CategorySelector
         id="worker-categories"

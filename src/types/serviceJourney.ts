@@ -12,6 +12,7 @@ export interface JourneySnapshot {
   last_fix_at: string | null
   lease_until: string | null
   server_time: string
+  destination_confirmed_at?: string | null
   destination: { lat: number | null; lng: number | null; address: string; reference: string | null } | null
   position: (GeoPoint & { accuracy: number }) | null
 }

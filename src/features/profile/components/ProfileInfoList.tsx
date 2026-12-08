@@ -11,7 +11,7 @@ interface InfoRow {
 
 export function ProfileInfoList({ user }: { user: User }) {
   const rows: InfoRow[] = [
-    { label: 'Correo electrónico', value: user.email, icon: Mail },
+    { label: 'Correo electrónico', value: user.email ?? 'Sin registrar', icon: Mail },
     { label: 'Teléfono', value: user.phone ? formatPhone(user.phone) : 'Sin registrar', icon: Phone },
   ]
 

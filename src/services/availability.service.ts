@@ -1,18 +1,10 @@
-import { toDataError } from '@/features/auth/utils/authErrors'
-import { requireSupabase } from '@/lib/supabase'
+import { approximateWorkPoint, isWorkRadius } from '@/features/workers/workCoverage'
+import { securityRpc } from '@/services/professionalSecurity.service'
 import type { GeoPoint } from '@/types/geo'
 import type { WorkerAvailability } from '@/types/worker'
 
-/* --------------------------------------------------------------------------
-   Disponibilidad y ubicación compartida del trabajador con sesión iniciada (migración 0007).
-   - RLS: cada trabajador solo puede consultar y modificar su propio registro.
-   - La base de datos ajusta cada punto a una cuadrícula de unos 550 m, por lo
-     que no almacena la posición exacta. El cliente también redondea el punto
-     para que la posición precisa no salga del dispositivo.
-   - Se guarda un único punto cuando el trabajador decide compartirlo, sin seguimiento en tiempo real.
-   -------------------------------------------------------------------------- */
-
 export type LocationSource = 'device' | 'manual'
+export type WorkIssue = 'approval' | 'restricted' | 'profile' | 'location' | 'coverage'
 
 export interface SharedLocation {
   point: GeoPoint
@@ -20,70 +12,34 @@ export interface SharedLocation {
   updatedAt: string
 }
 
-interface LocationRow {
-  lat: number | string
-  lng: number | string
-  source: LocationSource
-  updated_at: string
-}
-
-const GRID_DEGREES = 0.005
-
-function snap(value: number): number {
-  return Math.round(value / GRID_DEGREES) * GRID_DEGREES
+export interface WorkSettings {
+  availability: WorkerAvailability
+  issue: WorkIssue | null
+  radiusKm: number
+  zoneId: string | null
+  location: SharedLocation | null
 }
 
 export const availabilityService = {
-  async getAvailability(userId: string): Promise<WorkerAvailability> {
-    const client = requireSupabase()
-    const { data, error } = await client
-      .from('worker_profiles')
-      .select('availability_status')
-      .eq('id', userId)
-      .maybeSingle<{ availability_status: WorkerAvailability }>()
-    if (error) throw toDataError(error, 'No se pudo cargar tu disponibilidad.')
-    if (!data) throw toDataError({ message: 'worker_profile_not_found' })
-    return data.availability_status
+  async getSettings(signal: AbortSignal): Promise<WorkSettings> {
+    const settings = await securityRpc<WorkSettings | null>('my_worker_work_settings', {}, signal)
+    if (!settings) throw new Error('No encontramos tu configuración profesional.')
+    return settings
   },
 
-  async setAvailability(userId: string, availability: WorkerAvailability): Promise<void> {
-    const client = requireSupabase()
-    const { data, error } = await client
-      .from('worker_profiles')
-      .update({ availability_status: availability })
-      .eq('id', userId)
-      .select('id')
-    if (error) throw toDataError(error, 'No se pudo actualizar tu disponibilidad.')
-    if (!data || data.length !== 1) throw toDataError({ message: 'worker_profile_not_found' })
+  setAvailability(availability: WorkerAvailability): Promise<WorkSettings> {
+    return securityRpc('set_worker_availability', { p_availability: availability })
   },
 
-  async getLocation(userId: string): Promise<SharedLocation | null> {
-    const client = requireSupabase()
-    const { data, error } = await client
-      .from('worker_locations')
-      .select('lat, lng, source, updated_at')
-      .eq('worker_id', userId)
-      .maybeSingle<LocationRow>()
-    if (error) throw toDataError(error, 'No se pudo cargar tu ubicación compartida.')
-    if (!data) return null
-    return { point: { lat: Number(data.lat), lng: Number(data.lng) }, source: data.source, updatedAt: data.updated_at }
+  saveLocation(point: GeoPoint, source: LocationSource, radiusKm: number, zoneId: string | null): Promise<WorkSettings> {
+    const approximate = approximateWorkPoint(point)
+    if (!approximate || !isWorkRadius(radiusKm)) throw new Error('Comprueba el punto elegido y el radio de cobertura.')
+    return securityRpc('save_worker_work_zone', {
+      p_lat: approximate.lat, p_lng: approximate.lng, p_source: source, p_radius_km: radiusKm, p_zone_id: zoneId,
+    })
   },
 
-  async saveLocation(userId: string, point: GeoPoint, source: LocationSource): Promise<SharedLocation> {
-    const client = requireSupabase()
-    const { data, error } = await client
-      .from('worker_locations')
-      .upsert({ worker_id: userId, lat: snap(point.lat), lng: snap(point.lng), source }, { onConflict: 'worker_id' })
-      .select('lat, lng, source, updated_at')
-      .single<LocationRow>()
-    if (error) throw toDataError(error, 'No se pudo guardar tu ubicación.')
-    return { point: { lat: Number(data.lat), lng: Number(data.lng) }, source: data.source, updatedAt: data.updated_at }
-  },
-
-  async clearLocation(userId: string): Promise<void> {
-    const client = requireSupabase()
-    const { error } = await client.from('worker_locations').delete().eq('worker_id', userId)
-    if (error) throw toDataError(error, 'No se pudo dejar de compartir tu ubicación.')
+  clearLocation(): Promise<WorkSettings> {
+    return securityRpc('clear_worker_work_zone')
   },
 }
-

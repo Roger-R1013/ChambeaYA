@@ -11,6 +11,7 @@ export interface RegistrationLocation {
 export interface ProfessionalSecurityStatus {
   status: VerificationStatus
   note: string | null
+  reason_codes: string[]
   suspended: boolean
   draft_id: string | null
   location: RegistrationLocation | null
@@ -34,7 +35,7 @@ const MESSAGES: Record<string, string> = {
   registration_location_imprecise: 'La precisión supera los 250 m. Repite la captura o solicita asistencia.',
   registration_location_rate_limit: 'Alcanzaste el límite temporal de capturas. Intenta más tarde o solicita asistencia.',
   identity_number_invalid: 'Comprueba el número de carnet e incluye el complemento si corresponde.',
-  identity_documents_incomplete: 'Guarda el número, el anverso, el reverso y la captura facial o su excepción autorizada.',
+  identity_documents_incomplete: 'Comprueba el número, las dos fotos del carnet y la captura facial o su excepción autorizada.',
   professional_phone_required: 'Verifica el número de teléfono registrado.',
   verification_not_editable: 'Tu expediente requiere revisión antes de continuar con cambios.',
   verified_profile_change_requires_review: 'Este dato requiere una revisión. Solicítala desde Registro y verificación profesional.',
@@ -46,15 +47,23 @@ const MESSAGES: Record<string, string> = {
   service_start_required: 'Confirma el inicio presencial antes de finalizar el servicio.',
   service_start_unavailable: 'La confirmación está disponible para el cliente después de la llegada.',
   professional_approval_required: 'El profesional necesita una aprobación vigente para recibir trabajos.',
+  worker_work_zone_required: 'Configura un punto y un radio válidos en tu zona de trabajo.',
+  worker_work_zone_unknown: 'La zona elegida ya no está disponible. Selecciona otra zona.',
   interaction_restricted: 'Esta interacción está restringida.',
   report_rate_limit: 'Alcanzaste el límite temporal de reportes.',
   report_duplicate: 'Ya hay un reporte abierto con el mismo motivo.',
   review_not_pending: 'El expediente cambió. Actualiza antes de tomar otra decisión.',
+  invalid_admin_decision_message: 'Revisa el mensaje que recibirá el usuario.',
+  invalid_admin_decision_note: 'Ingresa una justificación interna que describa los hechos comprobados.',
+  invalid_admin_decision_reasons: 'Revisa los motivos seleccionados y explica cualquier motivo adicional.',
+  certificate_copy_unavailable: 'La copia ya no está disponible o el original cambió.',
+  certificate_copy_consent_required: 'Confirma la autorización para esta copia.',
+  certificate_copy_preview_required: 'Abre la copia, elige el tipo de documento y confirma las comprobaciones de privacidad.',
   security_file_unavailable: 'El archivo privado ya no está disponible.',
 }
 
 export function securityError(error: { message: string; code?: string } | null, fallback: string): Error {
-  if (error && Object.hasOwn(MESSAGES, error.message)) return new Error(MESSAGES[error.message])
+  if (error && Object.hasOwn(MESSAGES, error.message)) return Object.assign(new Error(MESSAGES[error.message]), { code: error.message })
   return toDataError(error, fallback)
 }
 

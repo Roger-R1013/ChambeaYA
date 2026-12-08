@@ -2,10 +2,18 @@ import { isAuthApiError, isAuthError, isAuthRetryableFetchError, isAuthSessionMi
 
 /** Mensajes en español para mostrar al usuario según los códigos de error de Supabase Auth. */
 const AUTH_MESSAGES: Record<string, string> = {
-  invalid_credentials: 'Correo o contraseña incorrectos.',
+  invalid_credentials: 'El celular, correo o contraseña no son correctos.',
   email_not_confirmed: 'Debes confirmar tu correo antes de iniciar sesión. Revisa tu bandeja de entrada.',
-  user_already_exists: 'Ya existe una cuenta registrada con este correo.',
-  email_exists: 'Ya existe una cuenta registrada con este correo.',
+  user_already_exists: 'No se pudo utilizar este método. Revisa los datos o intenta acceder a tu cuenta.',
+  email_exists: 'No se pudo utilizar este correo para la operación.',
+  phone_exists: 'No se pudo utilizar este celular para la operación.',
+  user_not_found: 'No se pudo completar la comprobación. Revisa los datos e inténtalo de nuevo.',
+  phone_not_confirmed: 'Verifica tu celular antes de iniciar sesión.',
+  phone_provider_disabled: 'El acceso mediante celular todavía no está disponible.',
+  sms_send_failed: 'No pudimos solicitar el SMS. Inténtalo más adelante.',
+  over_sms_send_rate_limit: 'Espera antes de solicitar otro código por SMS.',
+  mfa_verification_failed: 'El código del autenticador no es correcto o ha vencido.',
+  otp_disabled: 'Este método de verificación todavía no está disponible.',
   weak_password: 'La contraseña es demasiado débil. Usa al menos 8 caracteres con letras y números.',
   email_address_invalid: 'El correo electrónico no es válido.',
   email_address_not_authorized: 'Este correo no está autorizado para recibir mensajes. Contacta a soporte.',
@@ -49,6 +57,10 @@ const DATABASE_MESSAGES: Record<string, string> = {
   invalid_review_note: 'Ingresa una justificación válida de hasta 500 caracteres.',
   review_file_unavailable: 'El archivo ya no está disponible para aprobarlo.',
   identity_review_incomplete: 'Faltan archivos de identidad. Actualiza la bandeja antes de resolver la solicitud.',
+  auth_contact_reauthentication_required: 'Confirma nuevamente tu contraseña para autorizar este cambio.',
+  auth_contact_mfa_required: 'Confirma el segundo factor antes de cambiar tu método de acceso.',
+  auth_contact_invalid: 'Revisa el nuevo método de acceso antes de continuar.',
+  auth_channel_unavailable: 'Este método de acceso todavía no está disponible.',
   // Supabase Storage
   'Bucket not found': 'El almacenamiento de archivos aún no está configurado. Aplica las migraciones de supabase/migrations.',
   'new row violates row-level security policy': 'No tienes permiso para subir este archivo.',
@@ -86,10 +98,12 @@ function isNetworkFailure(error: unknown): boolean {
 }
 
 /** Convierte un error de Supabase o de red en un Error con un mensaje en español. */
-export function toAuthError(error: unknown): Error {
+export function toAuthError(error: unknown, context?: 'sms' | 'link'): Error {
   if (isAuthRetryableFetchError(error) || isNetworkFailure(error)) return new Error(NETWORK_MESSAGE)
   if (isAuthSessionMissingError(error)) return new Error(AUTH_MESSAGES.session_expired)
   if (isAuthApiError(error) || isAuthError(error)) {
+    if (context === 'sms' && error.code === 'otp_expired') return new Error('El código no es correcto o ha vencido. Revísalo o solicita uno nuevo.')
+    if (context === 'link' && error.code === 'otp_expired') return new Error('El enlace ha vencido o ya fue utilizado. Solicita uno nuevo.')
     const byCode = error.code ? AUTH_MESSAGES[error.code] : undefined
     if (byCode) return new Error(byCode)
     if (error.status === 429) return new Error(AUTH_MESSAGES.over_request_rate_limit)

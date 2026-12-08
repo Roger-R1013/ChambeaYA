@@ -16,6 +16,7 @@ import { useAuth } from '@/features/auth/hooks/useAuth'
 import { withReturnPath } from '@/features/auth/utils/redirect'
 import { useCategories } from '@/features/categories/hooks/useCategories'
 import { PRICING_META } from '@/features/profile/pricing'
+import { PublicProfessionalCertificates } from '@/features/profile/components/PublicProfessionalCertificates'
 import { AVAILABILITY_META } from '@/features/workers/availability'
 import { WorkerReviewsSection } from '@/features/workers/components/WorkerReviewsSection'
 import { useAsyncData } from '@/hooks/useAsyncData'
@@ -204,6 +205,7 @@ export function WorkerDetailPage() {
           <WorkerRequestAction key={worker.id} worker={worker} backTo={backTo} />
           {user?.accountType && user.id !== worker.id && <InteractionReport userId={user.id} target={worker.id} targetName={getFullName(worker)} />}
           <ProfessionalInformation worker={worker} />
+          <PublicProfessionalCertificates key={`${worker.id}:${user?.id ?? 'public'}`} workerId={worker.id} />
           <WorkerReviewsSection key={worker.id} workerId={worker.id} />
         </>
       )}

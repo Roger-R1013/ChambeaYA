@@ -7,18 +7,29 @@ const MESSAGES: Record<string, string> = {
   journey_unavailable: 'Este recorrido no está disponible para tu cuenta.',
   journey_invalid_destination: 'Elige un punto dentro del área de Santa Cruz y revisa la referencia.',
   journey_destination_locked: 'El destino ya no se puede cambiar después de iniciar el recorrido.',
+  journey_destination_agreed: 'Este recorrido usa el destino que se confirmó en la solicitud.',
   journey_destination_required: 'El cliente debe confirmar el destino antes de iniciar el recorrido.',
   journey_ended: 'El seguimiento de esta sesión terminó. Actualiza la pantalla.',
   journey_session_active: 'Ya hay un dispositivo compartiendo la ubicación de este recorrido.',
+  journey_arrival_session_required: 'Retoma el seguimiento en este dispositivo para confirmar tu llegada.',
+  journey_arrival_fix_stale: 'La última ubicación ya no está vigente. Actualiza tu ubicación y vuelve a intentarlo.',
+  journey_arrival_low_accuracy: 'No pudimos comprobar tu ubicación con suficiente precisión. Intenta actualizarla.',
+  journey_arrival_outside_radius: 'Todavía no estás suficientemente cerca del lugar del servicio. Acércate al destino para confirmar tu llegada.',
 }
 
 export class JourneyError extends Error {
   override name = 'JourneyError'
+  readonly code: string | undefined
+
+  constructor(message: string, code?: string) {
+    super(message)
+    this.code = code
+  }
 }
 
 function asJourneyError(error: { message: string; code?: string }) {
   const message = MESSAGES[error.message]
-  if (Object.hasOwn(MESSAGES, error.message) && message) return new JourneyError(message)
+  if (Object.hasOwn(MESSAGES, error.message) && message) return new JourneyError(message, error.message)
   return toDataError(error, 'No se pudo actualizar el recorrido. Comprueba tu conexión.')
 }
 

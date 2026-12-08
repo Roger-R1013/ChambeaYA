@@ -6,7 +6,7 @@ import { Logo } from '@/components/ui/Logo'
 
 export interface AuthPageHeaderProps {
   title: string
-  description: ReactNode
+  description?: ReactNode
   backTo?: string
   /** Etiqueta breve sobre el título, como un indicador de paso. */
   eyebrow?: string
@@ -28,7 +28,7 @@ export function AuthPageHeader({ title, description, backTo, eyebrow }: AuthPage
       </div>
       {eyebrow && <p className="mb-2 text-label text-primary-700">{eyebrow}</p>}
       <h1 className="text-title text-ink sm:text-[1.75rem] sm:leading-[2.25rem]">{title}</h1>
-      <p className="mt-2 text-body text-ink-muted">{description}</p>
+      {description && <p className="mt-2 text-body text-ink-muted">{description}</p>}
     </header>
   )
 }

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { ClipboardList, RefreshCw } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -179,12 +179,16 @@ function RequestContent({ request, userId, onSaved, onCompleted, onReviewed }: {
         <Section id="service-request-location" title="Ubicación del servicio">
           {request.location ? (
             <div className="wrap-break-word text-body text-ink-muted">
+              {request.destination_confirmed_at && <p className="mb-1 text-label font-semibold text-ink">Destino confirmado en la solicitud</p>}
               <p>{request.location.address}</p>
               {request.location.reference && <p className="mt-1 text-label">{request.location.reference}</p>}
             </div>
           ) : (
             <p className="text-label text-ink-muted">
-              {open ? 'La dirección se comparte con el profesional al confirmar el acuerdo.' : 'No hay una dirección compartida para esta solicitud.'}
+              {open ? request.destination_confirmed_at
+                ? 'Al enviarse, el destino estaba dentro de la cobertura profesional. La dirección y el punto exactos se comparten al confirmar el acuerdo.'
+                : 'La dirección se comparte con el profesional al confirmar el acuerdo.'
+                : 'No hay una dirección compartida para esta solicitud.'}
             </p>
           )}
           {request.status === 'accepted' && (
@@ -226,11 +230,19 @@ function RequestContent({ request, userId, onSaved, onCompleted, onReviewed }: {
   )
 }
 
-function RequestDetail({ id, userId, justCreated }: { id: string; userId: string; justCreated: boolean }) {
+function RequestDetail({ id, userId, justCreated, recovered }: { id: string; userId: string; justCreated: boolean; recovered: boolean }) {
   const [refreshKey, setRefreshKey] = useState(0)
-  const [feedback, setFeedback] = useState(justCreated ? 'Solicitud registrada.' : '')
+  const [feedback, setFeedback] = useState(recovered ? 'Encontramos tu solicitud original. Aquí puedes revisar los datos que se registraron.'
+    : justCreated ? 'Tu solicitud fue enviada correctamente. El profesional podrá revisarla y responderte desde ChambeaYA!.' : '')
   const load = useCallback((signal: AbortSignal) => serviceRequests.get(id, signal), [id])
   const state = useAsyncData(load, { refreshKey })
+  const { hash } = useLocation()
+  const loaded = Boolean(state.data)
+  useEffect(() => {
+    if (!loaded || !['#service-request-offers', '#service-presence', '#service-completion'].includes(hash)) return
+    const frame = requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }))
+    return () => cancelAnimationFrame(frame)
+  }, [hash, loaded])
 
   function showSaved(message: string) {
     setFeedback(message)
@@ -245,7 +257,7 @@ function RequestDetail({ id, userId, justCreated }: { id: string; userId: string
           disabled={state.status === 'loading'} onClick={() => { setFeedback(''); setRefreshKey((key) => key + 1) }}>
           Actualizar
         </Button>
-        {feedback && <Alert tone="success">{feedback}</Alert>}
+        {state.data && feedback && <Alert tone="success">{feedback}</Alert>}
         {state.status === 'loading' && <LoadingState label="Cargando solicitud..." />}
         {state.status === 'error' && <Alert>{state.error.message}</Alert>}
         {state.status === 'success' && !state.data && (
@@ -266,6 +278,7 @@ export function ServiceRequestPage() {
   const { state } = useLocation()
   const { user } = useAuth()
   if (!user) return null
+  const result = state as { created?: boolean; recovered?: boolean } | null
   return <RequestDetail key={`${user.id}:${requestId}`} userId={user.id} id={requestId}
-    justCreated={(state as { created?: boolean } | null)?.created === true} />
+    justCreated={result?.created === true} recovered={result?.recovered === true} />
 }

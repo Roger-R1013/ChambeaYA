@@ -18,6 +18,9 @@ import type { GeoPoint } from '@/types/geo'
 import type { IdentityDocumentKind, VerificationStatus } from '@/types/profile'
 import { ReviewFileButton } from './ReviewActions'
 import { IdentityReviewViewer, type ReviewImage } from './IdentityReviewViewer'
+import { DecisionForm } from './DecisionForm'
+import type { DecisionAction } from './decisionTemplates'
+import { DecisionHistory } from './DecisionHistory'
 
 type QueueRow = { worker_id: string; name: string; status: VerificationStatus; case_id: string | null; submitted_at: string | null; suspended: boolean; alerts: number }
 type SecurityAlert = { id: string; kind: string; rule: string; level: string; details: { fence_id?: string; version?: number; check?: string; reason?: string }; created_at: string; resolved_at: string | null; resolution: string | null }
@@ -30,7 +33,7 @@ type CaseFile = {
   availability: string; professional_location: GeoPoint | null; document_last_four: string | null; face_received: boolean;
   face_notice_at: string | null; face_captured_at: string | null; face_exception: string | null; location_exception: string | null;
   biometric: { provider: string; status: string; liveness: string | null; face: string | null } | null;
-  assistance_reason: string | null; submitted_at: string | null; suspended: boolean; categories: string[];
+  assistance_reason: string | null; submitted_at: string | null; suspension_id: string | null; categories: string[];
   certificates: { id: string; title: string; status: VerificationStatus }[]; files: IdentityDocumentKind[];
   locations: (GeoPoint & { id: number; accuracy_m: number; captured_at: string; received_at: string; source: string; rules_evaluated: number })[];
   alerts: SecurityAlert[]; history: AuditRow[];
@@ -38,7 +41,8 @@ type CaseFile = {
 type FenceGeometry = { type: 'circle'; lat: number; lng: number; radius_m: number } | { type: 'polygon'; points: [number, number][] }
 type Fence = { id: string; name: string; purpose: string; active: boolean; geometry: FenceGeometry; version: number; pending_alerts: number }
 type Report = { id: string; reported_id: string; request_id: string | null; reason: ReportReason; description: string; status: string;
-  note: string | null; created_at: string; has_evidence: boolean; preserve_evidence: boolean; reporter: string; reported: string; suspended: boolean }
+  note: string | null; created_at: string; has_evidence: boolean; preserve_evidence: boolean; reporter: string; reported: string;
+  revision: string; suspension_id: string | null }
 
 const PAGE_SIZE = 25
 const DASHBOARD = { pending: 'Pendientes', in_review: 'En revisión', corrections: 'Correcciones', approved: 'Aprobados', rejected: 'Rechazados',
@@ -51,6 +55,7 @@ const REVIEW_CHECKS = { photo: 'Foto y datos personales', photo_appropriate: 'La
   document: 'Carnet y número declarado', face: 'Comparación visual o excepción autorizada',
   professional: 'Información profesional', location: 'Ubicación, precisión o excepción autorizada' }
 const REPORT_STATUS: Record<string, string> = { received: 'Recibido', reviewing: 'En revisión', needs_info: 'Requiere información', resolved: 'Resuelto', dismissed: 'Desestimado' }
+const REPORT_DECISIONS = ['reviewing', 'needs_info', 'resolved', 'dismissed'] as const
 const BIOMETRIC_STATUS: Record<string, string> = { in_progress: 'En proceso', completed: 'Completada', inconclusive: 'Inconclusa', technical_error: 'Error técnico' }
 const BIOMETRIC_RESULT: Record<string, string> = { passed: 'aprobada por el proveedor', not_passed: 'no aprobada por el proveedor', inconclusive: 'inconclusa' }
 const biometricLabel = (value: string | null) => value ? BIOMETRIC_RESULT[value] ?? 'pendiente' : 'pendiente'
@@ -66,8 +71,10 @@ function Pagination({ page, more, change }: { page: number; more: boolean; chang
   </div>
 }
 
-export function SecurityCenter({ refreshKey, onReviewed }: { refreshKey: number; onReviewed: () => void }) {
-  const [tab, setTab] = useState<'cases' | 'fences' | 'reports'>('cases')
+export function SecurityCenter({ refreshKey, onReviewed, initialTab = 'cases', initialWorker }: {
+  refreshKey: number; onReviewed: () => void; initialTab?: 'cases' | 'reports'; initialWorker?: string
+}) {
+  const [tab, setTab] = useState<'cases' | 'fences' | 'reports'>(initialTab)
   const metrics = useAsyncData(overview, { refreshKey })
   return <div className="flex flex-col gap-4">
     {metrics.status === 'error' && <Alert>{metrics.error.message}</Alert>}
@@ -81,14 +88,14 @@ export function SecurityCenter({ refreshKey, onReviewed }: { refreshKey: number;
       <Button size="sm" variant={tab === 'fences' ? 'primary' : 'outline'} onClick={() => setTab('fences')}>Geocercas</Button>
       <Button size="sm" variant={tab === 'reports' ? 'primary' : 'outline'} onClick={() => setTab('reports')}>Reportes</Button>
     </div>
-    {tab === 'cases' && <CaseQueue refreshKey={refreshKey} onReviewed={onReviewed} />}
+    {tab === 'cases' && <CaseQueue refreshKey={refreshKey} onReviewed={onReviewed} initialWorker={initialWorker} />}
     {tab === 'fences' && <Geofences refreshKey={refreshKey} onReviewed={onReviewed} />}
     {tab === 'reports' && <Reports refreshKey={refreshKey} onReviewed={onReviewed} />}
   </div>
 }
 
-function CaseQueue({ refreshKey, onReviewed }: { refreshKey: number; onReviewed: () => void }) {
-  const [worker, setWorker] = useState<string | null>(null)
+function CaseQueue({ refreshKey, onReviewed, initialWorker }: { refreshKey: number; onReviewed: () => void; initialWorker?: string }) {
+  const [worker, setWorker] = useState<string | null>(initialWorker ?? null)
   const [page, setPage] = useState(0)
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('')
@@ -127,7 +134,7 @@ function CaseQueue({ refreshKey, onReviewed }: { refreshKey: number; onReviewed:
 function ProfessionalCase({ worker, refreshKey, onReviewed }: { worker: string; refreshKey: number; onReviewed: () => void }) {
   const load = useCallback(async (signal: AbortSignal) => {
     const [file, avatar] = await Promise.all([
-      securityRpc<CaseFile | null>('admin_security_case', { p_worker: worker }, signal),
+      securityRpc<CaseFile | null>('admin_phase4_security_case', { p_worker: worker }, signal),
       securityRpc<AvatarProposal | null>('admin_pending_worker_avatar', { p_worker: worker }, signal),
     ])
     return file ? { ...file, avatar } : null
@@ -197,15 +204,18 @@ function ProfessionalCase({ worker, refreshKey, onReviewed }: { worker: string; 
         <p className="text-label font-semibold">{ALERT_NAMES[alert.kind] ?? alert.kind} · {alert.level === 'priority' ? 'Prioritaria' : alert.level === 'check' ? 'Requiere comprobación' : 'Informativa'}</p>
         <p className="text-caption text-ink-muted">{alert.rule} · {date(alert.created_at)} {alert.details.check ? `· ${alert.details.check} (v${alert.details.version})` : ''}</p>
         {alert.details.reason && <p className="wrap-anywhere text-label">{alert.details.reason}</p>}
-        {alert.resolved_at ? <p className="text-caption">Resuelta · {alert.resolution}</p> : <ActionForm label="Resolver alerta" onDone={onReviewed}
-          submit={(note) => securityRpc<void>('admin_resolve_security_alert', { p_id: alert.id, p_reason: note })} />}
+        {alert.resolved_at ? <p className="text-caption">Resuelta · {alert.resolution}</p> : <DecisionForm action="alert_resolve" label="Resolver alerta" onDone={onReviewed}
+          submit={(details) => adminService.decide('alert_resolve', alert.id, details)} />}
+        {alert.resolved_at && <DecisionHistory resource={alert.id} />}
       </li>)}</ul>
-      <CaseDecision key={caseId ?? worker} data={data} caseId={caseId} hasProposal={Boolean(data.avatar)} onReviewed={onReviewed} />
+      <CaseDecision key={`${caseId ?? worker}:${data.status}`} data={data} caseId={caseId} hasProposal={Boolean(data.avatar)} onReviewed={onReviewed} />
       {data.status === 'verified' && data.alerts.some((alert) => alert.kind === 'sensitive_review' && !alert.resolved_at) && (
-        <ActionForm label="Reabrir revisión por cambios sensibles" onDone={onReviewed}
-          submit={(note) => securityRpc<void>('admin_reopen_sensitive_review', { p_worker: worker, p_reason: note })} />
+        <DecisionForm action="professional_reopen" label="Reabrir revisión por cambios sensibles" onDone={onReviewed}
+          submit={(details) => adminService.decide('professional_reopen', worker, details, { expected: data.status })} />
       )}
-      <SuspensionForm target={worker} suspended={data.suspended} onDone={onReviewed} />
+      <SuspensionForm key={data.suspension_id ?? 'none'} target={worker} suspensionId={data.suspension_id} onDone={onReviewed} />
+      {caseId && <DecisionHistory key={`${caseId}:${data.status}`} resource={caseId} />}
+      <DecisionHistory key={`${worker}:${data.suspension_id}`} resource={worker} />
       <details><summary className="cursor-pointer text-label font-semibold">Historial protegido</summary><ul className="mt-2 space-y-1">{data.history.map((entry, index) => <li key={`${entry.created_at}:${index}`} className="text-caption text-ink-muted">{date(entry.created_at)} · {entry.action}{entry.reason ? ` · ${entry.reason}` : ''}</li>)}</ul></details>
     </Card>
   </div>
@@ -225,62 +235,49 @@ function AvatarReview({ avatar, onReviewed }: { avatar: AvatarProposal; onReview
       </Select>}
     {approve && <Checkbox label="Comprobé que la foto muestra el rostro y está libre de documentos personales" checked={confirmed}
       onChange={(event) => setConfirmed(event.target.checked)} />}
-    {action && <ActionForm key={action} label={approve ? 'Aprobar foto' : 'Solicitar sustitución'} onDone={onReviewed}
-      disabled={approve && !confirmed} submit={(note) => {
-        if (!avatar.private_source) return securityRpc<void>('admin_review_worker_avatar', {
-          p_id: avatar.id, p_approve: approve, p_reason: note, p_face_photo: confirmed,
-        })
-        if (approve) return adminService.publishWorkerPhoto(avatar.id, note)
-        return securityRpc<void>('admin_reject_private_worker_photo', { p_photo_id: avatar.id, p_reason: note })
+    {action && <DecisionForm key={action} action={approve ? 'photo_approve' : 'photo_replace'} label={approve ? 'Aprobar foto' : 'Solicitar sustitución'} onDone={onReviewed}
+      disabled={approve && !confirmed} submit={async (details) => {
+        await adminService.decide(approve ? 'photo_approve' : 'photo_replace', avatar.id, details, { checks: { photo: confirmed } })
+        if (approve && avatar.private_source) await adminService.publishWorkerPhoto(avatar.id, details.id)
       }} />}
   </div>
 }
 
-function ActionForm({ label, submit, onDone, disabled = false }: { label: string; submit: (note: string) => Promise<void>; onDone: () => void; disabled?: boolean }) {
-  const [reason, setReason] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  return <form className="mt-2 flex flex-col gap-2" onSubmit={async (event) => {
-    event.preventDefault()
-    if (busy || disabled) return
-    setBusy(true); setError('')
-    try { await submit(reason.trim()); setReason(''); onDone() } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'No se pudo registrar la decisión.')
-    } finally { setBusy(false) }
-  }}>
-    {error && <Alert>{error}</Alert>}
-    <Textarea aria-label={`Motivo para ${label.toLowerCase()}`} placeholder="Motivo" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
-    <Button type="submit" size="sm" className="self-start" disabled={disabled || reason.trim().length < 5} isLoading={busy}>{label}</Button>
-  </form>
-}
-
 function CaseDecision({ data, caseId, hasProposal, onReviewed }: { data: CaseFile; caseId: string | null; hasProposal: boolean; onReviewed: () => void }) {
-  const [action, setAction] = useState('')
+  const [action, setAction] = useState<DecisionAction | ''>('')
   const [checks, setChecks] = useState<Record<string, boolean>>({})
   const review = caseId && (data.status === 'pending' || data.status === 'in_review')
-  const choices: Record<string, string> = review ? { start: 'Iniciar revisión', corrections: 'Solicitar correcciones', reject: 'Rechazar', approve: 'Aprobar con revisión manual' }
-    : caseId && data.assistance_reason && !data.submitted_at ? { location_exception: 'Autorizar excepción de ubicación', face_exception: 'Autorizar alternativa facial' } : {}
-  if ((review || data.status === 'verified') && !hasProposal && data.photo) choices.replace_photo = 'Retirar la foto pública y solicitar sustitución'
+  const choices: Partial<Record<DecisionAction, string>> = review ? {
+    ...(data.status === 'pending' ? { professional_start: 'Iniciar revisión' } : {}),
+    professional_corrections: 'Solicitar correcciones', professional_reject: 'Rechazar expediente', professional_approve: 'Aprobar con revisión manual',
+  } : caseId && data.assistance_reason && !data.submitted_at ? {
+    ...(!data.location_exception ? { professional_location_exception: 'Autorizar excepción de ubicación' } : {}),
+    ...(!data.face_exception ? { professional_face_exception: 'Autorizar alternativa facial' } : {}),
+  } : {}
+  if ((review || data.status === 'verified') && !hasProposal && data.photo) choices.professional_replace_photo = 'Retirar la foto pública y solicitar sustitución'
   if (!Object.keys(choices).length) return null
-  return <><Select aria-label="Acción sobre expediente" value={action} onChange={(e) => setAction(e.target.value)}>
+  return <><Select aria-label="Acción sobre expediente" value={action} onChange={(e) => { setAction(e.target.value as DecisionAction | ''); setChecks({}) }}>
     <option value="">Seleccionar acción</option>{Object.entries(choices).map(([id, label]) => <option value={id} key={id}>{label}</option>)}
   </Select>
-    {action === 'approve' && hasProposal && <Alert tone="info">Revisa y aprueba la foto propuesta antes de aprobar el expediente.</Alert>}
-    {action === 'replace_photo' && data.status === 'verified' && <Alert tone="info">El perfil saldrá del directorio hasta que se vuelva a aprobar.</Alert>}
-    {action === 'approve' && <fieldset className="flex flex-col gap-1"><legend className="text-label font-semibold">Comprobé manualmente</legend>
+    {action === 'professional_approve' && hasProposal && <Alert tone="info">Revisa y aprueba la foto propuesta antes de aprobar el expediente.</Alert>}
+    {action === 'professional_replace_photo' && data.status === 'verified' && <Alert tone="info">El perfil saldrá del directorio hasta que se vuelva a aprobar.</Alert>}
+    {action === 'professional_approve' && <fieldset className="flex flex-col gap-1"><legend className="text-label font-semibold">Comprobé manualmente</legend>
       {Object.entries(REVIEW_CHECKS).map(([id, label]) => <Checkbox key={id} label={label} checked={Boolean(checks[id])} onChange={(e) => setChecks({ ...checks, [id]: e.target.checked })} />)}
     </fieldset>}
-    {action && <ActionForm label="Registrar decisión" onDone={onReviewed} disabled={action === 'approve' && (hasProposal || !Object.keys(REVIEW_CHECKS).every((id) => checks[id]))}
-      submit={(note) => securityRpc<void>('admin_professional_decision', { p_worker: data.worker_id, p_case: caseId, p_action: action, p_note: note, p_checks: checks })} />}
+    {action && <DecisionForm key={action} action={action} label={choices[action] ?? 'Registrar decisión'} onDone={onReviewed}
+      disabled={action === 'professional_approve' && (hasProposal || !Object.keys(REVIEW_CHECKS).every((id) => checks[id]))}
+      submit={(details) => adminService.decide(action, data.worker_id, details, { expected: data.status, caseId, checks })} />}
   </>
 }
 
-function SuspensionForm({ target, suspended, onDone }: { target: string; suspended: boolean; onDone: () => void }) {
+function SuspensionForm({ target, suspensionId, onDone }: { target: string; suspensionId: string | null; onDone: () => void }) {
   const [until, setUntil] = useState('')
+  const suspended = Boolean(suspensionId)
+  const action = suspended ? 'account_restore' : 'account_suspend'
   return <details><summary className="cursor-pointer text-label font-semibold">{suspended ? 'Levantar suspensión' : 'Suspender futuras contrataciones'}</summary>
     {!suspended && <Input type="datetime-local" aria-label="Fin opcional de la suspensión" value={until} onChange={(e) => setUntil(e.target.value)} />}
-    <ActionForm label={suspended ? 'Levantar suspensión' : 'Registrar suspensión'} onDone={onDone} submit={(note) => securityRpc<void>('admin_set_security_suspension', {
-      p_user: target, p_suspended: !suspended, p_reason: note, p_until: until && !suspended ? new Date(until).toISOString() : null,
+    <DecisionForm action={action} label={suspended ? 'Levantar suspensión' : 'Registrar suspensión'} onDone={onDone} submit={(details) => adminService.decide(action, target, details, {
+      expected: suspensionId ?? 'none', until: until && !suspended ? new Date(until).toISOString() : null,
     })} />
   </details>
 }
@@ -350,7 +347,7 @@ function FenceHistory({ id }: { id: string }) {
 function Reports({ refreshKey, onReviewed }: { refreshKey: number; onReviewed: () => void }) {
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(0)
-  const load = useCallback((signal: AbortSignal) => securityRpc<{ reports: Report[]; totals: Record<string, number> }>('admin_security_reports', {
+  const load = useCallback((signal: AbortSignal) => securityRpc<{ reports: Report[]; totals: Record<string, number> }>('admin_phase4_security_reports', {
     p_status: status || null, p_offset: page * PAGE_SIZE,
   }, signal), [status, page])
   const result = useAsyncData(load, { refreshKey })
@@ -360,13 +357,14 @@ function Reports({ refreshKey, onReviewed }: { refreshKey: number; onReviewed: (
     {result.status === 'loading' && <LoadingState label="Cargando incidentes…" />}
     {result.status === 'error' && <Alert>{result.error.message}</Alert>}
     {result.data?.reports.length === 0 && <p className="text-label text-ink-muted">Sin reportes con este filtro.</p>}
-    {result.data?.reports.slice(0, PAGE_SIZE).map((item) => <ReportReview key={item.id} item={item} onReviewed={onReviewed} />)}
+    {result.data?.reports.slice(0, PAGE_SIZE).map((item) => <ReportReview key={`${item.id}:${item.revision}:${item.preserve_evidence}:${item.suspension_id}`} item={item} onReviewed={onReviewed} />)}
     <Pagination page={page} more={(result.data?.reports.length ?? 0) > PAGE_SIZE} change={setPage} />
   </div>
 }
 
 function ReportReview({ item, onReviewed }: { item: Report; onReviewed: () => void }) {
-  const [next, setNext] = useState('reviewing')
+  const [next, setNext] = useState<(typeof REPORT_DECISIONS)[number]>(item.status === 'reviewing' ? 'needs_info' : 'reviewing')
+  const action = `report_${next}` as const
   return <Card padding="md" className="flex flex-col gap-2">
     <h3 className="text-heading">{REPORT_REASONS[item.reason]}</h3>
     <p className="text-caption text-ink-muted">{item.reporter} informó sobre {item.reported} · {REPORT_STATUS[item.status]} · {date(item.created_at)}</p>
@@ -375,14 +373,14 @@ function ReportReview({ item, onReviewed }: { item: Report; onReviewed: () => vo
     {item.note && <p className="text-label">{item.note}</p>}
     {item.has_evidence && <ReviewFileButton label="Abrir evidencia privada" getUrl={() => adminService.getFileUrl({ reportId: item.id })} />}
     {item.has_evidence && <details><summary className="cursor-pointer text-label font-semibold">{item.preserve_evidence ? 'Liberar conservación justificada' : 'Conservar evidencia justificada'}</summary>
-      <ActionForm label={item.preserve_evidence ? 'Retirar la conservación' : 'Registrar conservación'} onDone={onReviewed} submit={(note) =>
-        securityRpc<void>('admin_preserve_report_evidence', { p_id: item.id, p_preserve: !item.preserve_evidence, p_reason: note })} />
+      <DecisionForm action="evidence_preserve" label={item.preserve_evidence ? 'Retirar la conservación' : 'Registrar conservación'} onDone={onReviewed} submit={(details) =>
+        adminService.decide('evidence_preserve', item.id, details, { expected: String(item.preserve_evidence) })} />
     </details>}
-    {!['resolved', 'dismissed'].includes(item.status) && <><Select aria-label="Nuevo estado del reporte" value={next} onChange={(e) => setNext(e.target.value)}>
-      {Object.entries(REPORT_STATUS).filter(([id]) => id !== 'received').map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-    </Select><ActionForm label="Registrar revisión del reporte" onDone={onReviewed} submit={(note) => securityRpc<void>('admin_review_security_report', {
-      p_report: item.id, p_expected: item.status, p_status: next, p_note: note,
-    })} /></>}
-    <SuspensionForm target={item.reported_id} suspended={item.suspended} onDone={onReviewed} />
+    {!['resolved', 'dismissed'].includes(item.status) && <><Select aria-label="Nuevo estado del reporte" value={next} onChange={(e) => setNext(e.target.value as typeof next)}>
+      {REPORT_DECISIONS.filter((id) => id !== item.status).map((id) => <option key={id} value={id}>{REPORT_STATUS[id]}</option>)}
+    </Select><DecisionForm key={action} action={action} label={REPORT_STATUS[next] ?? 'Registrar revisión'} onDone={onReviewed}
+      submit={(details) => adminService.decide(action, item.id, details, { expected: item.revision })} /></>}
+    <SuspensionForm target={item.reported_id} suspensionId={item.suspension_id} onDone={onReviewed} />
+    <DecisionHistory resource={item.id} />
   </Card>
 }

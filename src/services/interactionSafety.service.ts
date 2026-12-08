@@ -25,7 +25,7 @@ export const interactionSafety = {
   renew: (id: string) => securityRpc<void>('renew_service_presence', { p_request_id: id }),
   blocked: (target: string, signal: AbortSignal) => securityRpc<boolean>('has_security_block', { p_target: target }, signal),
   myReports: (target: string, requestId: string | undefined, signal: AbortSignal) => securityRpc<{
-    id: string; reason: ReportReason; status: string
+    id: string; reason: ReportReason; status: string; message: string | null
   }[]>('my_security_reports', { p_target: target, p_request: requestId ?? null }, signal),
   setBlock: (target: string, blocked: boolean, requestId?: string) => securityRpc<void>('set_security_block', { p_target: target, p_block: blocked, p_request: requestId ?? null }),
 

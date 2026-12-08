@@ -1,4 +1,5 @@
 import { useCallback, useState, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/Alert'
 import { Badge } from '@/components/ui/Badge'
@@ -17,6 +18,13 @@ import {
 } from '@/services/admin.service'
 import { SecurityCenter } from '@/features/admin/SecurityCenter'
 import { AdminMfaGate } from '@/features/admin/AdminMfaGate'
+import { CertificatePublicationReview } from '@/features/admin/CertificatePublicationReview'
+import { DecisionHistory } from '@/features/admin/DecisionHistory'
+import { certificatePublication } from '@/services/certificatePublication.service'
+import { NotificationBell } from '@/features/notifications/NotificationBell'
+import { NotificationInboxProvider } from '@/features/notifications/NotificationInboxProvider'
+import { NotificationsCenter } from '@/features/notifications/NotificationsCenter'
+import { validNotificationId } from '@/features/notifications/notifications'
 
 const METRICS = [
   { key: 'workers', label: 'Trabajadores registrados' },
@@ -29,9 +37,11 @@ const METRICS = [
 
 const SECTIONS = [
   { id: 'documents', label: 'Documentos profesionales' },
+  { id: 'publication', label: 'Copias para publicación' },
   { id: 'history', label: 'Historial documental' },
   { id: 'identity', label: 'Seguridad y expedientes' },
   { id: 'workers', label: 'Trabajadores' },
+  { id: 'notifications', label: 'Notificaciones' },
 ] as const
 
 const NUMBER_FORMAT = new Intl.NumberFormat('es-BO')
@@ -118,6 +128,7 @@ function DocumentItem({ item, history, userId, onReviewed }: {
           {item.note && <p className="wrap-break-word whitespace-pre-wrap">{item.note}</p>}
         </div>
       )}
+      {history && <DecisionHistory resource={item.id} />}
 
       {item.file_available ? (
         <ReviewFileButton label="Ver archivo privado" getUrl={() => adminService.getFileUrl({ documentId: item.id })} />
@@ -128,7 +139,8 @@ function DocumentItem({ item, history, userId, onReviewed }: {
         item.worker_id === userId
           ? <p className="text-caption text-ink-muted">Otro administrador debe revisar este documento.</p>
           : <ReviewActions canApprove={item.file_available} onReviewed={onReviewed}
-              onReview={(approve, note) => adminService.reviewDocument(item.id, approve, note)} />
+              onReview={(action, details) => adminService.decide(action, item.id, details,
+                { expected: item.review_status })} />
       )}
     </Card>
   )
@@ -153,6 +165,31 @@ function Documents({ history, refreshKey, userId, onReviewed }: {
       )}
     </AdminList>
   )
+}
+
+function PublicationQueue({ refreshKey, onReviewed }: { refreshKey: number; onReviewed: () => void }) {
+  const [history, setHistory] = useState(false)
+  return <div className="space-y-4">
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Estado de la revisión para publicar">
+      <Button size="sm" variant={history ? 'outline' : 'primary'} aria-pressed={!history} onClick={() => setHistory(false)}>Pendientes</Button>
+      <Button size="sm" variant={history ? 'primary' : 'outline'} aria-pressed={history} onClick={() => setHistory(true)}>Historial de copias</Button>
+    </div>
+    {history ? <AdminList key="history" load={certificatePublication.listHistory} refreshKey={refreshKey} empty="Aún no hay decisiones sobre copias.">
+      {(items) => <ul className="grid gap-4 lg:grid-cols-2">{items.map((item) => <li key={item.id}>
+        <Card as="article" padding="md" className="space-y-2">
+          <h3 className="wrap-anywhere text-heading">{item.title}</h3>
+          <p className="text-label text-ink-muted">{item.worker} · Autorización del {formatReviewDate(item.consented_at)}</p>
+          <p className="text-label text-ink-muted">{item.withdrawn_at ? `Retirada el ${formatReviewDate(item.withdrawn_at)}`
+            : item.status === 'approved' ? 'Aprobada para publicación' : 'Requiere una nueva versión'}</p>
+          <DecisionHistory resource={item.id} />
+        </Card>
+      </li>)}</ul>}
+    </AdminList> : <AdminList key="pending" load={certificatePublication.listPending} refreshKey={refreshKey} empty="No hay copias pendientes de revisión.">
+      {(items) => <ul className="grid gap-4 lg:grid-cols-2">{items.map((item) => <li key={item.id}>
+        <CertificatePublicationReview item={item} onReviewed={onReviewed} />
+      </li>)}</ul>}
+    </AdminList>}
+  </div>
 }
 
 function Workers({ refreshKey }: { refreshKey: number }) {
@@ -202,7 +239,11 @@ function Workers({ refreshKey }: { refreshKey: number }) {
 }
 
 function AdminDashboard({ userId }: { userId: string }) {
-  const [section, setSection] = useState<(typeof SECTIONS)[number]['id']>('identity')
+  const [params, setParams] = useSearchParams()
+  const section = SECTIONS.find(({ id }) => id === params.get('section'))?.id ?? 'identity'
+  const workerParam = params.get('worker')
+  const worker = validNotificationId(workerParam) ? workerParam : undefined
+  const securityTab = params.get('tab') === 'reports' ? 'reports' : 'cases'
   const [refreshKey, setRefreshKey] = useState(0)
   const [reviewSaved, setReviewSaved] = useState(false)
   function refresh() {
@@ -221,12 +262,15 @@ function AdminDashboard({ userId }: { userId: string }) {
         <nav className="flex flex-wrap gap-2" aria-label="Secciones de administración">
           {SECTIONS.map(({ id, label }) => (
             <Button key={id} size="sm" variant={section === id ? 'primary' : 'secondary'}
-              aria-pressed={section === id} onClick={() => { setSection(id); setReviewSaved(false) }}>
+              aria-pressed={section === id} onClick={() => { setParams({ section: id }); setReviewSaved(false) }}>
               {label}
             </Button>
           ))}
         </nav>
-        <Button size="sm" variant="outline" onClick={refresh}>Actualizar</Button>
+        <div className="ml-auto flex items-center gap-2">
+          <Button size="sm" variant="outline" onClick={refresh}>Actualizar</Button>
+          <NotificationBell key={section} />
+        </div>
       </div>
       {reviewSaved && <Alert tone="success">Decisión registrada.</Alert>}
       <section key={section} className="flex flex-col gap-4" aria-labelledby="admin-section-title">
@@ -237,8 +281,11 @@ function AdminDashboard({ userId }: { userId: string }) {
         {(section === 'documents' || section === 'history') && (
           <Documents history={section === 'history'} refreshKey={refreshKey} userId={userId} onReviewed={onReviewed} />
         )}
-        {section === 'identity' && <SecurityCenter refreshKey={refreshKey} onReviewed={onReviewed} />}
+        {section === 'publication' && <PublicationQueue refreshKey={refreshKey} onReviewed={onReviewed} />}
+        {section === 'identity' && <SecurityCenter key={`${securityTab}:${worker ?? ''}`} refreshKey={refreshKey} onReviewed={onReviewed}
+          initialTab={securityTab} initialWorker={worker} />}
         {section === 'workers' && <Workers refreshKey={refreshKey} />}
+        {section === 'notifications' && <NotificationsCenter />}
       </section>
     </>
   )
@@ -249,7 +296,7 @@ function ProtectedAdmin({ userId }: { userId: string }) {
   if (permission.status === 'loading') return <LoadingState label="Comprobando permisos..." />
   if (permission.status === 'error') return <Alert>{permission.error.message}</Alert>
   if (!permission.data) return <Alert>Esta cuenta no tiene acceso al panel de administración.</Alert>
-  return <AdminMfaGate><AdminDashboard userId={userId} /></AdminMfaGate>
+  return <AdminMfaGate><NotificationInboxProvider scope="admin"><AdminDashboard userId={userId} /></NotificationInboxProvider></AdminMfaGate>
 }
 
 export function AdminPage() {

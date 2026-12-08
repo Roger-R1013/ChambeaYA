@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { ArrowRight } from 'lucide-react'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
+import { ROUTES } from '@/config/routes'
 import { AuthPageHeader } from '@/features/auth/components/AuthPageHeader'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { readReturnPath, resolvePostAuthPath } from '@/features/auth/utils/redirect'
@@ -24,7 +25,12 @@ export function AccountTypePage() {
     setError(null)
     try {
       const updated = await selectAccountType(selected)
-      navigate(resolvePostAuthPath(updated, readReturnPath(search) ?? user?.signupReturnPath), { replace: true })
+      const returnTo = readReturnPath(search) ?? user?.signupReturnPath
+      if (!user?.accountType && updated.accountType === 'worker') {
+        navigate(ROUTES.profile, { replace: true, state: { workerWelcome: true, returnTo } })
+      } else {
+        navigate(resolvePostAuthPath(updated, returnTo), { replace: true })
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar tu elección.')
       setIsSaving(false)

@@ -32,9 +32,9 @@ export function validateUploadFile(file: File, allowed: readonly string[]): stri
  * Genera `<ownerId>/<prefix>-<random>.<ext>`. La extensión se obtiene del tipo MIME.
  * Ignorar el nombre del archivo aportado por el usuario evita que este introduzca rutas.
  */
-export function buildStoragePath(ownerId: string, prefix: string, mimeType: string): string {
+export function buildStoragePath(ownerId: string, prefix: string, mimeType: string, uploadId = crypto.randomUUID()): string {
   const extension = EXTENSION_BY_MIME[mimeType] ?? 'bin'
-  return `${ownerId}/${prefix}-${crypto.randomUUID()}.${extension}`
+  return `${ownerId}/${prefix}-${uploadId}.${extension}`
 }
 
 export interface PrepareImageOptions {

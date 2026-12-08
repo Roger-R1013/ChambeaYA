@@ -5,8 +5,18 @@ import { ACCOUNT_TYPE_LABELS } from '@/features/onboarding/accountTypes'
 import type { User } from '@/types/user'
 import { getFullName } from '@/utils/format'
 
-export function ProfileHeader({ user }: { user: User }) {
+export function ProfileHeader({ user, compact = false }: { user: User; compact?: boolean }) {
   const fullName = getFullName(user)
+
+  if (compact) return (
+    <section className="flex items-center gap-4 rounded-lg border border-border bg-white p-4 sm:p-5">
+      <Avatar name={fullName} src={user.avatarUrl} size="lg" className="shrink-0" />
+      <div className="min-w-0">
+        <h1 className="text-title wrap-anywhere text-ink">{fullName}</h1>
+        <p className="text-label text-ink-muted">Cuenta de trabajador</p>
+      </div>
+    </section>
+  )
 
   return (
     <section className="relative overflow-hidden rounded-xl border border-border/70 bg-white shadow-sm">

@@ -13,6 +13,8 @@ export interface ServiceMapProps {
   label: string
   center?: GeoPoint
   zoom?: number
+  minZoom?: number
+  scrollWheelZoom?: boolean
   className?: string
   restrictToServiceArea?: boolean
   children?: ReactNode
@@ -44,6 +46,8 @@ export function ServiceMap({
   label,
   center = MAP_CONFIG.center,
   zoom = MAP_CONFIG.zoom,
+  minZoom = MAP_CONFIG.minZoom,
+  scrollWheelZoom = true,
   className,
   restrictToServiceArea = true,
   children,
@@ -60,11 +64,11 @@ export function ServiceMap({
       <MapContainer
         center={[center.lat, center.lng]}
         zoom={zoom}
-        minZoom={MAP_CONFIG.minZoom}
+        minZoom={minZoom}
         maxZoom={MAP_CONFIG.maxZoom}
         maxBounds={restrictToServiceArea ? SERVICE_AREA_BOUNDS : undefined}
         maxBoundsViscosity={0.8}
-        scrollWheelZoom
+        scrollWheelZoom={scrollWheelZoom}
         className="size-full"
       >
         <TileLayer

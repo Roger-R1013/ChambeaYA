@@ -1,5 +1,7 @@
 import { requireSupabase } from '@/lib/supabase'
 
+export const NOTIFICATION_PREFERENCES_CHANGED = 'chambeaya:notification-preferences-changed'
+
 export interface NotificationPreferences {
   service_requests: boolean
   job_updates: boolean
@@ -47,6 +49,7 @@ export const settingsService = {
       .select(NOTIFICATION_COLUMNS)
       .single<NotificationPreferences>()
     if (error) throw preferencesError(error, 'No se pudieron guardar tus preferencias. Inténtalo nuevamente.')
+    window.dispatchEvent(new Event(NOTIFICATION_PREFERENCES_CHANGED))
     return data
   },
 }

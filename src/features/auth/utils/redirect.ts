@@ -5,7 +5,7 @@ const UUID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
 const workerRequest = new RegExp('^' + ROUTES.requestWorker.replace(':workerId', '(' + UUID + ')') + '$', 'i')
 const activityDetail = new RegExp('^' + ROUTES.serviceRequest.replace(':requestId', UUID) + '(?:/tracking)?$', 'i')
 const allowedPaths: readonly string[] = [
-  ROUTES.home, ROUTES.search, ROUTES.activity, ROUTES.admin, ROUTES.profile, ROUTES.profileEdit,
+  ROUTES.home, ROUTES.search, ROUTES.activity, ROUTES.notifications, ROUTES.admin, ROUTES.profile, ROUTES.profileEdit,
   ROUTES.settings, ROUTES.workerProfessional, ROUTES.workerVerification,
 ]
 

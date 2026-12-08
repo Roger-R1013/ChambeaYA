@@ -2,7 +2,6 @@ import { toDataError } from '@/features/auth/utils/authErrors'
 import { securityError, securityRpc } from '@/services/professionalSecurity.service'
 import { requireSupabase } from '@/lib/supabase'
 import type {
-  CertificateInput,
   IdentityDocument,
   IdentityDocumentKind,
   ProfessionalDocumentKind,
@@ -72,7 +71,26 @@ async function signedUrl(bucket: string, path: string): Promise<string> {
 async function removeFiles(bucket: string, paths: string[]): Promise<void> {
   if (paths.length === 0) return
   // Se intenta la limpieza sin bloquear el flujo. Si queda un archivo privado huérfano, sigue protegido y puede retirarse más adelante.
-  await requireSupabase().storage.from(bucket).remove(paths)
+  await requireSupabase().storage.from(bucket).remove(paths).catch(() => undefined)
+}
+
+function certificateTitle(name: string): string {
+  const sanitized = name.normalize('NFC').replace(/[^\p{L}\p{M}\p{N} ._()-]/gu, ' ').replace(/\s+/g, ' ').trim()
+  const title = Array.from(sanitized).slice(0, 120).join('').trim()
+  return title.length >= 3 && /[\p{L}\p{N}]/u.test(title) ? title : 'Documento profesional'
+}
+
+async function matchesDocumentFormat(file: File): Promise<boolean> {
+  const header = new Uint8Array(await file.slice(0, 12).arrayBuffer())
+  const matches = (bytes: number[], offset = 0) => bytes.every((value, index) => header[offset + index] === value)
+  const ascii = (offset: number, length: number) => String.fromCharCode(...header.subarray(offset, offset + length))
+  switch (file.type) {
+    case 'application/pdf': return ascii(0, 5) === '%PDF-'
+    case 'image/jpeg': return matches([0xff, 0xd8, 0xff])
+    case 'image/png': return matches([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    case 'image/webp': return ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WEBP'
+    default: return false
+  }
 }
 
 export const verificationService = {
@@ -89,32 +107,43 @@ export const verificationService = {
     return ((data ?? []) as CertificateRow[]).map(mapCertificate)
   },
 
-  async addCertificate(userId: string, { documentKind, title, issuer, issuedOn, file }: CertificateInput): Promise<WorkerCertificate> {
+  async addCertificate(userId: string, file: File, uploadId: ReturnType<typeof crypto.randomUUID>): Promise<WorkerCertificate> {
     const invalid = validateUploadFile(file, DOCUMENT_MIME_TYPES)
     if (invalid) throw new Error(invalid)
+    if (!await matchesDocumentFormat(file)) {
+      throw new Error('El contenido del archivo no coincide con su formato. Selecciona otro documento.')
+    }
 
     const client = requireSupabase()
     const prepared = await prepareImage(file, { maxDimension: 2000, type: 'image/jpeg', quality: 0.88 })
-    const path = buildStoragePath(userId, 'certificate', prepared.type)
+    const preparedError = validateUploadFile(prepared, DOCUMENT_MIME_TYPES)
+    if (preparedError) throw new Error(preparedError)
+    const path = buildStoragePath(userId, 'certificate', prepared.type, uploadId)
+    const storage = client.storage.from(CERTIFICATES_BUCKET)
 
-    const upload = await client.storage
-      .from(CERTIFICATES_BUCKET)
-      .upload(path, prepared, { contentType: prepared.type, upsert: false })
-    if (upload.error) throw toDataError(upload.error, 'No se pudo subir el archivo. Inténtalo de nuevo.')
+    const upload = await storage.upload(path, prepared, { contentType: prepared.type, upsert: false })
+    if (upload.error) {
+      // Si se perdió la respuesta anterior, vuelve a usar el objeto de este intento.
+      const existing = await storage.info(path)
+      if (existing.error || !existing.data) throw toDataError(upload.error, 'No se pudo subir el archivo. Inténtalo de nuevo.')
+    }
 
     const { data, error } = await client
       .from('worker_certificates')
       .insert({
         worker_id: userId,
-        document_kind: documentKind,
-        title: title.trim(),
-        issuer: issuer.trim() || null,
-        issued_on: issuedOn || null,
+        document_kind: null,
+        title: certificateTitle(file.name),
         storage_path: path,
       })
       .select(CERTIFICATE_COLUMNS)
       .single<CertificateRow>()
     if (error || !data) {
+      // La ruta es única. Si la escritura sí llegó al servidor, devuelve el registro existente.
+      const existing = await client.from('worker_certificates').select(CERTIFICATE_COLUMNS)
+        .eq('worker_id', userId).eq('storage_path', path).maybeSingle<CertificateRow>()
+      if (existing.data) return mapCertificate(existing.data)
+      // Storage impide borrar objetos que ya están vinculados a un certificado.
       await removeFiles(CERTIFICATES_BUCKET, [path])
       throw toDataError(error, 'No se pudo registrar el documento. Inténtalo de nuevo.')
     }
@@ -186,10 +215,11 @@ export const verificationService = {
   },
 
   /** Envía la solicitud a revisión manual. El envío deja la identidad pendiente de verificación. */
-  async submitIdentityVerification(): Promise<VerificationStatus> {
+  async submitIdentityVerification(): Promise<'pending' | 'in_review'> {
     const client = requireSupabase()
     const { data, error } = await client.rpc('submit_identity_verification')
     if (error) throw securityError(error, 'No se pudo enviar la solicitud. Inténtalo de nuevo.')
-    return (data as VerificationStatus | null) ?? 'pending'
+    if (data !== 'pending' && data !== 'in_review') throw new Error('El servidor no confirmó el envío. Vuelve a consultar el expediente.')
+    return data
   },
 }

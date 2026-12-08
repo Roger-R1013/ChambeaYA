@@ -35,6 +35,14 @@ export const router = createBrowserRouter([
         ],
       },
       {
+        element: <AuthLayout />,
+        children: [
+          { path: ROUTES.recoverPassword, lazy: { Component: async () => (await import('@/pages/PasswordRecoveryPage')).PasswordRecoveryPage } },
+          { path: ROUTES.resetPassword, lazy: { Component: async () => (await import('@/pages/PasswordRecoveryPage')).ResetPasswordPage } },
+          { path: ROUTES.confirmAccessEmail, lazy: { Component: async () => (await import('@/pages/PasswordRecoveryPage')).ConfirmAccessEmailPage } },
+        ],
+      },
+      {
         element: <GuestOnly />,
         children: [
           { path: ROUTES.welcome, element: <WelcomePage /> },
@@ -74,6 +82,10 @@ export const router = createBrowserRouter([
                   {
                     path: ROUTES.activity,
                     lazy: { Component: async () => (await import('@/pages/ActivityPage')).ActivityPage },
+                  },
+                  {
+                    path: ROUTES.notifications,
+                    lazy: { Component: async () => (await import('@/pages/NotificationsPage')).NotificationsPage },
                   },
                   {
                     path: ROUTES.serviceRequest,

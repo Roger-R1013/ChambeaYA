@@ -1,10 +1,9 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { Eye } from 'lucide-react'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
-import { FormField } from '@/components/ui/FormField'
-import { Textarea } from '@/components/ui/Textarea'
 import { openPrivateFile } from '@/features/profile/openPrivateFile'
+import { DecisionForm, type DecisionDetails } from './DecisionForm'
 
 export function ReviewFileButton({ label, getUrl }: { label: string; getUrl: () => Promise<string> }) {
   const [opening, setOpening] = useState(false)
@@ -34,79 +33,27 @@ export function ReviewFileButton({ label, getUrl }: { label: string; getUrl: () 
 
 export function ReviewActions({
   canApprove,
-  requireApprovalNote = false,
   onReview,
   onReviewed,
 }: {
   canApprove: boolean
-  requireApprovalNote?: boolean
-  onReview: (approve: boolean, note: string) => Promise<void>
+  onReview: (action: 'document_approve' | 'document_corrections' | 'document_reject', details: DecisionDetails) => Promise<void>
   onReviewed: () => void
 }) {
-  const noteId = useId()
-  const [decision, setDecision] = useState<'approve' | 'reject' | null>(null)
-  const [note, setNote] = useState('')
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const noteRequired = decision === 'reject' || requireApprovalNote
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const reason = note.trim()
-    if (!decision || pending || (decision === 'approve' && !canApprove)) return
-    if (noteRequired && !reason) {
-      setError('Ingresa una justificación para registrar la decisión.')
-      return
-    }
-    setPending(true)
-    setError(null)
-    try {
-      await onReview(decision === 'approve', reason)
-      onReviewed()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'No se pudo guardar la revisión.')
-    } finally {
-      setPending(false)
-    }
-  }
+  const [decision, setDecision] = useState<'document_approve' | 'document_corrections' | 'document_reject' | null>(null)
 
   if (!decision) {
     return (
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" disabled={!canApprove} onClick={() => setDecision('approve')}>Aprobar</Button>
-        <Button size="sm" variant="outline" onClick={() => setDecision('reject')}>Rechazar</Button>
+        <Button size="sm" disabled={!canApprove} onClick={() => setDecision('document_approve')}>Aprobar</Button>
+        <Button size="sm" variant="outline" onClick={() => setDecision('document_corrections')}>Solicitar correcciones</Button>
+        <Button size="sm" variant="outline" onClick={() => setDecision('document_reject')}>Rechazar</Button>
       </div>
     )
   }
 
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-3 rounded-md border border-border p-3.5">
-      {error && <Alert>{error}</Alert>}
-      <FormField id={noteId} label={decision === 'reject' ? 'Motivo del rechazo' : 'Justificación de la aprobación'}
-        required={noteRequired} hint={noteRequired ? undefined : 'Opcional'}>
-        {({ invalid, ...control }) => (
-          <Textarea
-            {...control}
-            invalid={invalid}
-            value={note}
-            required={noteRequired}
-            maxLength={500}
-            rows={3}
-            disabled={pending}
-            onChange={(event) => setNote(event.target.value)}
-          />
-        )}
-      </FormField>
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" variant={decision === 'reject' ? 'danger' : 'primary'} isLoading={pending}>
-          {decision === 'reject' ? 'Confirmar rechazo' : 'Confirmar aprobación'}
-        </Button>
-        <Button size="sm" variant="ghost" disabled={pending} onClick={() => {
-          setDecision(null)
-          setNote('')
-          setError(null)
-        }}>Cancelar</Button>
-      </div>
-    </form>
-  )
+  const label = { document_approve: 'Aprobar documento', document_corrections: 'Solicitar correcciones', document_reject: 'Rechazar documento' }[decision]
+  return <DecisionForm action={decision} label={label}
+    disabled={decision === 'document_approve' && !canApprove} submit={(details) => onReview(decision, details)}
+    onDone={onReviewed} onCancel={() => setDecision(null)} />
 }

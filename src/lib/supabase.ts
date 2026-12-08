@@ -1,4 +1,5 @@
 import { createClient, type SupportedStorage } from '@supabase/supabase-js'
+import { credentialCallbackPresent } from '@/features/auth/utils/credentialCallback'
 
 /* --------------------------------------------------------------------------
    Cliente único de Supabase para toda la aplicación.
@@ -84,6 +85,7 @@ const rememberAwareStorage: SupportedStorage = {
 
 export const supabaseConfigError: string | null = detectConfigError()
 
+
 // Captura el fragmento antes de que auth-js lo retire tras restaurar una sesión de registro por correo.
 export const isSignupConfirmation = (() => {
   const params = new URLSearchParams(window.location.hash.slice(1))
@@ -113,7 +115,7 @@ export const supabase =
           persistSession: true,
           autoRefreshToken: true,
           // Procesa los tokens de la URL de redirección de la confirmación por correo.
-          detectSessionInUrl: true,
+          detectSessionInUrl: !credentialCallbackPresent,
           storage: rememberAwareStorage,
           storageKey: 'chambeaya.auth',
         },
@@ -126,4 +128,13 @@ export const isSupabaseConfigured = supabase !== null
 export function requireSupabase() {
   if (!supabase) throw new Error(supabaseConfigError ?? 'La conexión con el servidor no está configurada.')
   return supabase
+}
+
+/** Las operaciones sensibles usan una sesión efímera sin canales ni almacenamiento compartido. */
+export function createIsolatedAuthClient() {
+  if (supabaseConfigError) throw new Error(supabaseConfigError)
+  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: {
+    persistSession: false, autoRefreshToken: false, detectSessionInUrl: false,
+    storageKey: `chambeaya.sensitive.${crypto.randomUUID()}`,
+  } })
 }

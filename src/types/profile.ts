@@ -26,7 +26,6 @@ export interface WorkerProfile {
   availability: WorkerAvailability
   verificationStatus: VerificationStatus
   /** Nota de la revisión, por ejemplo, el motivo de rechazo. Solo la escribe el equipo de revisión (migración 0006). */
-  verificationNote: string | null
   serviceZoneId: string | null
   pricingMode: PricingMode | null
   /** Tarifa de referencia ("desde") en bolivianos. Solo para per_hour o per_job. */
@@ -70,15 +69,6 @@ export interface WorkerCertificate {
   storagePath: string
   reviewStatus: VerificationStatus
   createdAt: string
-}
-
-export interface CertificateInput {
-  documentKind: ProfessionalDocumentKind
-  title: string
-  issuer: string
-  /** Fecha ISO (YYYY-MM-DD) o valor vacío. */
-  issuedOn: string
-  file: File
 }
 
 /** Refleja `public.identity_document_kind`. */

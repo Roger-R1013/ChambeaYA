@@ -1,7 +1,10 @@
 import { FunctionsFetchError, FunctionsHttpError, FunctionsRelayError } from '@supabase/supabase-js'
 import { toDataError } from '@/features/auth/utils/authErrors'
+import type { DecisionDetails } from '@/features/admin/DecisionForm'
+import type { DecisionAction } from '@/features/admin/decisionTemplates'
 import { requireSupabase } from '@/lib/supabase'
 import type { IdentityDocumentKind, ProfessionalDocumentKind, VerificationStatus } from '@/types/profile'
+import { securityRpc } from './professionalSecurity.service'
 
 export const ADMIN_PAGE_SIZE = 25
 
@@ -119,11 +122,14 @@ export const adminService = {
     return loadPage<AdminWorker>('admin_workers', { p_offset: offset }, signal)
   },
 
-  async reviewDocument(id: string, approve: boolean, note: string): Promise<void> {
-    const { error } = await requireSupabase().rpc('admin_review_document', {
-      p_document_id: id, p_approve: approve, p_note: note,
+  decide(action: DecisionAction, resource: string, details: DecisionDetails, options: {
+    expected?: string; caseId?: string | null; checks?: Record<string, boolean>; until?: string | null
+  } = {}) {
+    return securityRpc<void>('admin_apply_decision', {
+      p_event: details.id, p_action: action, p_resource: resource, p_message: details.message,
+      p_note: details.note, p_reasons: details.reasons, p_other: details.other,
+      p_expected: options.expected, p_case: options.caseId, p_checks: options.checks, p_until: options.until,
     })
-    if (error) throw toDataError(error, 'No se pudo registrar la revisión del documento.')
   },
 
   getFileUrl: signedFile,
@@ -143,8 +149,8 @@ export const adminService = {
     return image
   },
 
-  async publishWorkerPhoto(photoId: string, reason: string): Promise<void> {
-    const data = await reviewFunction<{ published: boolean }>({ publishPhotoId: photoId, reason, facePhoto: true })
+  async publishWorkerPhoto(photoId: string, eventId: string): Promise<void> {
+    const data = await reviewFunction<{ published: boolean }>({ publishPhotoId: photoId, reason: eventId, facePhoto: true })
     if (!data.published) throw new Error('No se pudo confirmar la publicación de la foto.')
   },
 }

@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Select } from '@/components/ui/Select'
@@ -9,11 +10,25 @@ import { IMAGE_MIME_TYPES } from '@/utils/files'
 
 const REPORT_STATUS: Record<string, string> = { received: 'Recibido', reviewing: 'En revisión', needs_info: 'Requiere información', resolved: 'Resuelto', dismissed: 'Desestimado' }
 
-export function InteractionReport({ userId, target, targetName, requestId }: {
+interface ReportProps {
   userId: string; target: string; targetName: string; requestId?: string
-}) {
-  const [open, setOpen] = useState(false)
-  return <details className="rounded-lg border border-border bg-white p-3" onToggle={(event) => setOpen(event.currentTarget.open)}>
+}
+
+export function InteractionReport(props: ReportProps) {
+  const { hash } = useLocation()
+  const linked = hash === '#interaction-report'
+  return <ReportSection key={String(linked)} {...props} linked={linked} />
+}
+
+function ReportSection({ userId, target, targetName, requestId, linked }: ReportProps & { linked: boolean }) {
+  const [open, setOpen] = useState(linked)
+  const panel = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    if (!linked) return
+    const frame = requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'start' }))
+    return () => cancelAnimationFrame(frame)
+  }, [linked])
+  return <details ref={panel} id="interaction-report" open={open} className="scroll-mt-20 rounded-lg border border-border bg-white p-3" onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary className="cursor-pointer text-label font-semibold text-ink">Reportar o bloquear a {targetName}</summary>
     {open && <ReportControls userId={userId} target={target} requestId={requestId} />}
   </details>
@@ -72,7 +87,9 @@ function ReportControls({ userId, target, requestId }: { userId: string; target:
       <Button type="submit" size="sm" className="self-start" disabled={description.trim().length < 10} isLoading={busy}>{confirm ? 'Confirmar reporte' : 'Revisar reporte'}</Button>
     </form>
     {reports.data && reports.data.length > 0 && <ul aria-label="Tus reportes" className="space-y-1 text-caption text-ink-muted">
-      {reports.data.map((item) => <li key={item.id}>{REPORT_REASONS[item.reason]} · {REPORT_STATUS[item.status] ?? item.status}</li>)}
+      {reports.data.map((item) => <li key={item.id}>{REPORT_REASONS[item.reason]} · {REPORT_STATUS[item.status] ?? item.status}
+        {item.message && <p className="whitespace-pre-wrap wrap-anywhere">{item.message}</p>}
+      </li>)}
     </ul>}
     <p className="text-caption text-ink-muted">El bloqueo limita futuras interacciones. Las contrataciones ya aceptadas y el historial conservan su acceso.</p>
     {block.status === 'error' && <Alert>{block.error.message}</Alert>}

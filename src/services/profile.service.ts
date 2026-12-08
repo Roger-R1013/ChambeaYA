@@ -33,7 +33,6 @@ interface WorkerProfileRow {
   service_radius_km: number
   availability_status: WorkerAvailability
   verification_status: VerificationStatus
-  verification_note: string | null
   service_zone_id: string | null
   pricing_mode: PricingMode | null
   /** numeric se devuelve como número o cadena según la precisión. */
@@ -41,7 +40,7 @@ interface WorkerProfileRow {
 }
 
 const WORKER_COLUMNS =
-  'id, profession, description, experience_years, service_radius_km, availability_status, verification_status, verification_note, service_zone_id, pricing_mode, base_rate_bob'
+  'id, profession, description, experience_years, service_radius_km, availability_status, verification_status, service_zone_id, pricing_mode, base_rate_bob'
 
 /** Máximo de categorías por trabajador. La base de datos impone el límite con un disparador y una RPC. La interfaz aplica el mismo límite. */
 export const MAX_WORKER_CATEGORIES = 5
@@ -63,11 +62,11 @@ function ownAvatarPath(url: string | undefined, userId: string): string | null {
 }
 
 export const profileService = {
-  async updatePersonalInfo(userId: string, { firstName, lastName, phone }: PersonalInfoInput): Promise<void> {
+  async updatePersonalInfo(userId: string, { firstName, lastName, phone }: Partial<PersonalInfoInput>): Promise<void> {
     const client = requireSupabase()
     const { data, error } = await client
       .from('profiles')
-      .update({ first_name: firstName.trim(), last_name: lastName.trim(), phone: normalizePhone(phone) })
+      .update({ first_name: firstName?.trim(), last_name: lastName?.trim(), phone: phone === undefined ? undefined : normalizePhone(phone) })
       .eq('id', userId)
       .select('id')
     if (error) throw securityError(error, 'No se pudieron guardar tus datos. Inténtalo de nuevo.')
@@ -94,7 +93,6 @@ export const profileService = {
       serviceRadiusKm: row.service_radius_km,
       availability: row.availability_status,
       verificationStatus: row.verification_status,
-      verificationNote: row.verification_note,
       serviceZoneId: row.service_zone_id,
       pricingMode: row.pricing_mode,
       baseRateBob: row.base_rate_bob === null ? null : Number(row.base_rate_bob),
@@ -102,7 +100,8 @@ export const profileService = {
     }
   },
 
-  async updateWorkerProfile(userId: string, input: WorkerProfileInput): Promise<void> {
+  async updateWorkerProfile(userId: string, input: Pick<WorkerProfileInput,
+    'profession' | 'description' | 'experienceYears' | 'pricingMode' | 'baseRateBob'>): Promise<void> {
     const client = requireSupabase()
     const { data, error } = await client
       .from('worker_profiles')
@@ -110,9 +109,6 @@ export const profileService = {
         profession: input.profession.trim(),
         description: input.description.trim(),
         experience_years: input.experienceYears,
-        service_radius_km: input.serviceRadiusKm,
-        availability_status: input.availability,
-        service_zone_id: input.serviceZoneId,
         pricing_mode: input.pricingMode,
         // La restricción CHECK de la base de datos rechaza una tarifa cuando el modo es 'quote'.
         base_rate_bob: input.pricingMode === 'quote' ? null : input.baseRateBob,
@@ -121,6 +117,23 @@ export const profileService = {
       .select('id')
     if (error) throw toDataError(error, 'No se pudo guardar tu perfil profesional. Inténtalo de nuevo.')
     if (!data || data.length !== 1) throw toDataError({ message: 'worker_profile_not_found' })
+  },
+
+  async updateProfessionalDraft(userId: string, input: Partial<Pick<WorkerProfileInput,
+    'profession' | 'description' | 'experienceYears' | 'pricingMode' | 'baseRateBob'>>): Promise<void> {
+    const { data, error } = await requireSupabase().from('worker_profiles')
+      .update({
+        profession: input.profession,
+        description: input.description,
+        experience_years: input.experienceYears,
+        pricing_mode: input.pricingMode,
+        base_rate_bob: input.baseRateBob,
+      })
+      .eq('id', userId)
+      .in('verification_status', ['unverified', 'rejected', 'corrections'])
+      .select('id')
+    if (error) throw securityError(error, 'No se pudo guardar tu experiencia laboral.')
+    if (data?.length !== 1) throw securityError({ message: 'verification_not_editable' }, 'No se pudo guardar tu experiencia laboral.')
   },
 
   /** Reemplaza de forma atómica las categorías del usuario actual (RPC `set_worker_categories`, SECURITY INVOKER). */
@@ -148,7 +161,7 @@ export const profileService = {
   },
 
   getPendingWorkerPhoto(signal: AbortSignal) {
-    return securityRpc<{ pending: boolean; correction: string | null } | null>('my_pending_worker_photo', {}, signal)
+    return securityRpc<{ pending: boolean; correction: string | null; message: string | null } | null>('my_pending_worker_photo', {}, signal)
   },
 
   async uploadAvatar(userId: string, file: File, previousUrl?: string, workerConfirmed = false): Promise<'updated' | 'staged'> {

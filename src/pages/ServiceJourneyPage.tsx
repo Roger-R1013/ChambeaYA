@@ -41,7 +41,7 @@ const ACTION_LABEL: Record<JourneyEnd, string> = {
 
 const ACTION_CONFIRM: Record<JourneyEnd, string> = {
   pause: 'Tu ubicación dejará de compartirse. Podrás iniciar el seguimiento de nuevo.',
-  arrive: 'Se informará al cliente de tu llegada y dejarás de compartir tu ubicación.',
+  arrive: 'Comprobaremos tu ubicación. Cuando se confirme la llegada, avisaremos al cliente y terminará el seguimiento.',
   cancel: 'Se informará al cliente de la cancelación y terminará el seguimiento.',
 }
 
@@ -94,6 +94,7 @@ function WorkerControls({
           <Alert tone="info">{ACTION_CONFIRM[decision]}</Alert>
           <div className="flex flex-wrap gap-2">
             <Button variant={decision === 'cancel' ? 'danger' : 'primary'} isLoading={saving} onClick={confirm}
+              loadingText={decision === 'arrive' ? 'Comprobando ubicación…' : undefined}
               disabled={!online && decision !== 'pause'}>
               {ACTION_LABEL[decision]}
             </Button>
@@ -107,15 +108,21 @@ function WorkerControls({
           </p>
           <div className="flex flex-wrap gap-2">
             {gps.phase === 'idle' && status !== 'en_route' && hasDestination && (
-              <Button leftIcon={Navigation} disabled={!online} onClick={gps.start}>Estoy en camino</Button>
+              <Button leftIcon={Navigation} disabled={!online} onClick={gps.start}>
+                {started ? 'Actualizar ubicación y retomar' : 'Estoy en camino'}
+              </Button>
             )}
             {gps.phase === 'locating' && <span role="status" className="self-center text-label text-ink-muted">Buscando señal GPS…</span>}
             {(gps.phase !== 'idle' || status === 'en_route') && (
               <Button variant="secondary" onClick={() => setDecision('pause')}>Detener seguimiento</Button>
             )}
-            {started && <Button variant="outline" disabled={!online} onClick={() => setDecision('arrive')}>He llegado</Button>}
+            {started && hasDestination && status === 'en_route' && gps.phase === 'sharing' &&
+              <Button variant="outline" disabled={!online} onClick={() => setDecision('arrive')}>He llegado</Button>}
             <Button variant="ghost" disabled={!online} onClick={() => setDecision('cancel')}>Cancelar servicio</Button>
           </div>
+          {started && status === 'en_route' && gps.phase === 'idle' && (
+            <p className="text-label text-ink-muted">Para confirmar desde este dispositivo, detén la sesión de seguimiento anterior y retómala aquí.</p>
+          )}
         </>
       )}
     </div>
@@ -144,6 +151,7 @@ function JourneyScreen({ id, userId }: { id: string; userId: string }) {
   const capturedAt = data?.last_fix_at ? Date.parse(data.last_fix_at) : null
   const age = capturedAt !== null ? Math.max(0, readClock - capturedAt) : null
   const destinationData = feed.online && feed.validated ? data?.destination : null
+  const canChooseLegacyDestination = !isWorker && status === 'waiting' && destinationData && !data?.destination_confirmed_at
   const position = status === 'en_route' && feed.online && feed.validated ? data?.position ?? null : null
   const freshPosition = age !== null && age < TRACKING.freshMs ? position : null
   const lat = terminated ? undefined : destinationData?.lat
@@ -183,7 +191,7 @@ function JourneyScreen({ id, userId }: { id: string; userId: string }) {
       )}
       {!feed.loading && !feed.error && !data && <Alert tone="info">El seguimiento solo está disponible para las partes de una contratación confirmada.</Alert>}
       {data && (
-        editing && !isWorker && destinationData && status === 'waiting' ? (
+        editing && canChooseLegacyDestination ? (
           <DestinationPicker id={id} destination={destinationData}
             onCancel={() => setEditing(false)} onSave={() => { setEditing(false); feed.refresh() }} />
         ) : (
@@ -233,7 +241,7 @@ function JourneyScreen({ id, userId }: { id: string; userId: string }) {
                     </div>
                   </div>
                 )}
-                {!isWorker && status === 'waiting' && destinationData && (
+                {canChooseLegacyDestination && (
                   <Button variant="secondary" className="self-start" leftIcon={MapPin} disabled={!feed.online}
                     onClick={() => setEditing(true)}>
                     {destination ? 'Cambiar ubicación del servicio' : 'Seleccionar ubicación del servicio'}

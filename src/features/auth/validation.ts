@@ -1,8 +1,10 @@
 import type { FormErrors } from '@/hooks/useForm'
-import { isEmail, isPersonName, isPhone, isStrongPassword } from '@/utils/validators'
+import { isEmail, isPersonName, isStrongPassword } from '@/utils/validators'
+import { normalizeBolivianMobile } from '@/utils/bolivianPhone'
+import type { AuthMethod } from '@/types/user'
 
 export type LoginFormValues = {
-  email: string
+  identifier: string
   password: string
   rememberMe: boolean
 }
@@ -10,15 +12,14 @@ export type LoginFormValues = {
 export type RegisterFormValues = {
   firstName: string
   lastName: string
-  email: string
-  phone: string
+  identifier: string
   password: string
   confirmPassword: string
   acceptTerms: boolean
 }
 
 export const LOGIN_INITIAL_VALUES: LoginFormValues = {
-  email: '',
+  identifier: '',
   password: '',
   rememberMe: true,
 }
@@ -26,17 +27,16 @@ export const LOGIN_INITIAL_VALUES: LoginFormValues = {
 export const REGISTER_INITIAL_VALUES: RegisterFormValues = {
   firstName: '',
   lastName: '',
-  email: '',
-  phone: '',
+  identifier: '',
   password: '',
   confirmPassword: '',
   acceptTerms: false,
 }
 
-function validateEmail(email: string): string | undefined {
-  if (!email.trim()) return 'Ingresa tu correo electrónico.'
-  if (!isEmail(email)) return 'Ingresa un correo electrónico válido.'
-  return undefined
+export function validateAuthIdentifier(method: AuthMethod, identifier: string): string | undefined {
+  if (method === 'phone') return normalizeBolivianMobile(identifier) ? undefined : 'Ingresa un celular boliviano válido de 8 dígitos.'
+  if (!identifier.trim()) return 'Ingresa tu correo electrónico.'
+  return isEmail(identifier) ? undefined : 'Ingresa un correo electrónico válido.'
 }
 
 function validateName(value: string, field: 'nombre' | 'apellido'): string | undefined {
@@ -52,23 +52,18 @@ function compact<T extends Record<string, string | boolean>>(
   return Object.fromEntries(Object.entries(errors).filter(([, message]) => Boolean(message))) as FormErrors<T>
 }
 
-export function validateLogin(values: LoginFormValues): FormErrors<LoginFormValues> {
+export function validateLogin(values: LoginFormValues, method: AuthMethod): FormErrors<LoginFormValues> {
   return compact<LoginFormValues>({
-    email: validateEmail(values.email),
+    identifier: validateAuthIdentifier(method, values.identifier),
     password: values.password ? undefined : 'Ingresa tu contraseña.',
   })
 }
 
-export function validateRegister(values: RegisterFormValues): FormErrors<RegisterFormValues> {
+export function validateRegister(values: RegisterFormValues, method: AuthMethod): FormErrors<RegisterFormValues> {
   return compact<RegisterFormValues>({
     firstName: validateName(values.firstName, 'nombre'),
     lastName: validateName(values.lastName, 'apellido'),
-    email: validateEmail(values.email),
-    phone: !values.phone.trim()
-      ? 'Ingresa tu número de teléfono.'
-      : !isPhone(values.phone)
-        ? 'Ingresa un celular válido de 8 dígitos (ej. 71234567).'
-        : undefined,
+    identifier: validateAuthIdentifier(method, values.identifier),
     password: !values.password
       ? 'Crea una contraseña.'
       : !isStrongPassword(values.password)

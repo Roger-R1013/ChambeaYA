@@ -5,10 +5,16 @@ import { Input } from '@/components/ui/Input'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { requireSupabase } from '@/lib/supabase'
 import { securityRpc } from '@/services/professionalSecurity.service'
+import { normalizeBolivianMobile } from '@/utils/bolivianPhone'
 
 const status = (signal: AbortSignal) => securityRpc<boolean>('phone_verification_enabled', {}, signal)
 
-export function ProfessionalPhoneVerification({ phone, verified, onSaved }: { phone: string; verified: boolean; onSaved: () => void }) {
+export function ProfessionalPhoneVerification({ phone, verified, onSaved, beginOperation }: {
+  phone: string
+  verified: boolean
+  onSaved: () => void | Promise<void>
+  beginOperation?: () => (() => void) | null
+}) {
   const available = useAsyncData(status)
   const [factor, setFactor] = useState<string | null>(null)
   const [challenge, setChallenge] = useState<string | null>(null)
@@ -18,16 +24,18 @@ export function ProfessionalPhoneVerification({ phone, verified, onSaved }: { ph
 
   async function run(action: () => Promise<void>) {
     if (busy) return
+    const end = beginOperation?.()
+    if (end === null) return
     setBusy(true); setError('')
     try { await action() } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo completar la comprobación telefónica.')
-    } finally { setBusy(false) }
+    } finally { setBusy(false); end?.() }
   }
 
   if (verified) return <Alert tone="success">El número registrado está confirmado.</Alert>
   if (available.status === 'error') return <Alert>{available.error.message}</Alert>
   if (!available.data) return <Alert tone="info">Teléfono sin comprobar. La verificación por SMS requiere habilitar el proveedor.</Alert>
-  const normalized = /^\+?(591)?[67]\d{7}$/.test(phone) ? `+591${phone.slice(-8)}` : null
+  const normalized = normalizeBolivianMobile(phone)
 
   return <div className="flex flex-col items-start gap-2">
     <h3 className="text-heading">Verificación telefónica</h3>
@@ -54,7 +62,7 @@ export function ProfessionalPhoneVerification({ phone, verified, onSaved }: { ph
         const result = await requireSupabase().auth.mfa.verify({ factorId: factor, challengeId: challenge, code })
         if (result.error) throw new Error('El código no pudo comprobarse. Puede haber caducado.')
         setCode('')
-        onSaved()
+        await onSaved()
       })
     }}>
       <Input aria-label="Código recibido por SMS" inputMode="numeric" autoComplete="one-time-code" maxLength={10} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />

@@ -13,7 +13,15 @@ import { getFullName } from '@/utils/format'
 
 type Status = { kind: 'idle' } | { kind: 'busy'; action: 'upload' | 'remove' } | { kind: 'error'; message: string } | { kind: 'success'; message: string }
 
-export function AvatarUploader({ user }: { user: User }) {
+export function AvatarUploader({ user, registration }: {
+  user: User
+  registration?: {
+    photo: Awaited<ReturnType<typeof profileService.getPendingWorkerPhoto>>
+    beginOperation: () => (() => void) | null
+    onPendingChange: (pending: boolean) => void
+    onStaged: () => void
+  }
+}) {
   const { refreshProfile } = useAuth()
   const inputRef = useRef<HTMLInputElement>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
@@ -24,9 +32,14 @@ export function AvatarUploader({ user }: { user: User }) {
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const fullName = getFullName(user)
   const worker = user.accountType === 'worker'
-  const loadDraft = useCallback((signal: AbortSignal) => worker ? profileService.getPendingWorkerPhoto(signal) : Promise.resolve(null), [worker])
+  const useOwnPhotoQuery = worker && !registration
+  const loadDraft = useCallback((signal: AbortSignal) => useOwnPhotoQuery ? profileService.getPendingWorkerPhoto(signal) : Promise.resolve(null), [useOwnPhotoQuery])
   const draft = useAsyncData(loadDraft, { refreshKey: photoRevision })
+  const photo = registration ? registration.photo : draft.data
+  const onPendingChange = registration?.onPendingChange
   const isBusy = status.kind === 'busy'
+
+  useEffect(() => { onPendingChange?.(Boolean(pending)) }, [onPendingChange, pending])
 
   // Libera la URL local de vista previa cuando cambia o se desmonta el componente.
   useEffect(() => {
@@ -55,20 +68,30 @@ export function AvatarUploader({ user }: { user: User }) {
     await savePhoto(file)
   }
 
-  async function savePhoto(file: File) {
-    if (worker && !confirmed) return
+  async function savePhoto(file: File, affirmed = confirmed) {
+    if (worker && !affirmed) return
+    const end = registration?.beginOperation()
+    if (end === null) return
+    let keepPending = false
     setStatus({ kind: 'busy', action: 'upload' })
     try {
-      const result = await profileService.uploadAvatar(user.id, file, user.avatarUrl, worker && confirmed)
-      await refreshProfile()
-      if (result === 'staged') setPhotoRevision((revision) => revision + 1)
+      const result = await profileService.uploadAvatar(user.id, file, user.avatarUrl, worker && affirmed)
+      if (result === 'staged' && registration) registration.onStaged()
+      else {
+        await refreshProfile()
+        if (result === 'staged') setPhotoRevision((revision) => revision + 1)
+      }
       setStatus({ kind: 'success', message: result === 'staged' ? 'Foto guardada en privado para revisión.' : 'Tu foto de perfil se actualizó correctamente.' })
     } catch (error) {
+      keepPending = Boolean(registration)
       setStatus({ kind: 'error', message: error instanceof Error ? error.message : 'No se pudo subir la foto.' })
     } finally {
-      setPreview(null)
-      setPending(null)
+      if (!keepPending) {
+        setPreview(null)
+        setPending(null)
+      }
       setConfirmed(false)
+      end?.()
     }
   }
 
@@ -85,9 +108,8 @@ export function AvatarUploader({ user }: { user: User }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <h2 id="avatar-title" className="text-heading text-ink">
-        Foto de perfil
-      </h2>
+      {registration ? <h3 className="text-body font-semibold text-ink">Foto de perfil</h3> :
+        <h2 id="avatar-title" className="text-heading text-ink">Foto de perfil</h2>}
 
       <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:gap-5">
         <div className="relative">
@@ -120,14 +142,14 @@ export function AvatarUploader({ user }: { user: User }) {
               loadingText="Subiendo..."
               disabled={isBusy}
             >
-              {user.avatarUrl ? 'Cambiar foto' : 'Subir foto'}
+              {user.avatarUrl || (registration && photo?.pending) ? 'Cambiar foto' : registration ? 'Seleccionar foto' : 'Subir foto'}
             </Button>
             {worker && <>
               <input ref={cameraRef} type="file" accept={IMAGE_MIME_TYPES.join(',')} capture="user" className="sr-only"
                 onChange={handleFile} disabled={isBusy} tabIndex={-1} aria-hidden />
               <Button variant="outline" onClick={() => cameraRef.current?.click()} disabled={isBusy}>Tomar foto</Button>
             </>}
-            {user.avatarUrl && !pending && (
+            {user.avatarUrl && !pending && !registration && (
               <Button
                 variant="ghost"
                 leftIcon={Trash2}
@@ -141,19 +163,26 @@ export function AvatarUploader({ user }: { user: User }) {
             )}
           </div>
           <p className="text-caption text-ink-subtle">
-            JPG, PNG o WEBP de hasta 5 MB. Elige una foto con tu rostro visible. Evita carnets, credenciales u otros documentos personales.
+            {registration ? 'Elige una fotografía donde se vea claramente tu rostro. JPG, PNG o WEBP de hasta 5 MB.'
+              : 'JPG, PNG o WEBP de hasta 5 MB. Elige una foto con tu rostro visible. Evita carnets, credenciales u otros documentos personales.'}
             {worker ? ' Guardaremos tu foto en privado hasta que se apruebe para el perfil público.' : ' La foto se verá en tu perfil.'}
           </p>
           {pending && <div className="flex flex-col gap-2">
-            <Checkbox checked={confirmed} disabled={isBusy} onChange={(event) => setConfirmed(event.target.checked)}
+            <Checkbox id="avatar-confirmacion" checked={confirmed} disabled={isBusy}
+              className={registration ? 'min-h-11 items-center [&_label]:min-h-11 [&_label]:content-center' : undefined} onChange={(event) => {
+              setConfirmed(event.target.checked)
+              if (registration && event.target.checked) void savePhoto(pending, true)
+            }}
               label="Confirmo que la foto muestra mi rostro y está libre de documentos personales." />
+            {registration && <p className="text-label text-ink-muted">La foto se carga cuando marcas la casilla.</p>}
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" disabled={!confirmed} isLoading={isBusy} onClick={() => savePhoto(pending)}>Guardar para revisión</Button>
+              {!registration && <Button size="sm" disabled={!confirmed} isLoading={isBusy} onClick={() => savePhoto(pending)}>Guardar para revisión</Button>}
               <Button size="sm" variant="ghost" disabled={isBusy} onClick={() => { setPending(null); setPreview(null); setConfirmed(false) }}>Cancelar</Button>
             </div>
           </div>}
-          {draft.data?.pending && <p className="text-caption text-ink-muted">Tienes una foto guardada en privado para revisión.{user.avatarUrl && ' Tu foto actual sigue visible.'}</p>}
-          {draft.data?.correction && <Alert tone="info">El equipo solicitó otra foto. {draft.data.correction}</Alert>}
+          {photo?.pending && (!registration || status.kind !== 'success') && <p className="text-caption text-ink-muted">Tienes una foto guardada en privado para revisión.{user.avatarUrl && ' Tu foto actual sigue visible.'}</p>}
+          {photo?.correction && <Alert tone="info">El equipo solicitó otra foto. {photo.correction}</Alert>}
+          {photo?.message && !photo.correction && <Alert tone="success" className="whitespace-pre-wrap wrap-anywhere">{photo.message}</Alert>}
         </div>
       </div>
 

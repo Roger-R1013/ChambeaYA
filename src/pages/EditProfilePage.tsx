@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+import { useLocation } from 'react-router'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { ROUTES } from '@/config/routes'
@@ -7,6 +9,12 @@ import { PersonalInfoForm } from '@/features/profile/components/PersonalInfoForm
 
 export function EditProfilePage() {
   const { user } = useAuth()
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (!user || hash !== '#profile-photo') return
+    const frame = requestAnimationFrame(() => document.getElementById('profile-photo')?.scrollIntoView({ block: 'start' }))
+    return () => cancelAnimationFrame(frame)
+  }, [hash, user])
   if (!user) return null
 
   return (
@@ -17,7 +25,7 @@ export function EditProfilePage() {
           description="Actualiza tu foto y tus datos personales. Tu teléfono y tu correo solo los ves tú."
           backTo={ROUTES.profile}
         />
-        <Card as="section" padding="lg">
+        <Card as="section" padding="lg" id="profile-photo" className="scroll-mt-20">
           <AvatarUploader user={user} />
         </Card>
         <Card as="section" padding="lg">

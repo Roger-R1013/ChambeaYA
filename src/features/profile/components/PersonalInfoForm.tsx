@@ -89,7 +89,7 @@ export function PersonalInfoForm({ user }: { user: User }) {
 
       <FormField id="profile-email" label="Correo electrónico" hint="El correo está vinculado a tu inicio de sesión y no se puede cambiar aquí.">
         {({ invalid, ...control }) => (
-          <Input {...control} invalid={invalid} value={user.email} readOnly disabled leftIcon={Mail} />
+          <Input {...control} invalid={invalid} value={user.email ?? ''} placeholder="Sin correo registrado" readOnly disabled leftIcon={Mail} />
         )}
       </FormField>
 

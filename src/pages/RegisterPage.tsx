@@ -12,7 +12,7 @@ export function RegisterPage() {
       <AuthPageHeader
         eyebrow="Paso 1 de 2"
         title="Crea tu cuenta"
-        description="Completa tus datos para empezar a usar ChambeaYA!"
+        description="Comienza a utilizar ChambeaYA! y conecta con nuevas oportunidades."
         backTo={professional ?? ROUTES.publicHome}
       />
       <RegisterForm />

@@ -1,10 +1,11 @@
 export type AccountType = 'client' | 'worker'
+export type AuthMethod = 'email' | 'phone'
 
 export interface User {
   id: string
   firstName: string
   lastName: string
-  email: string
+  email: string | null
   emailConfirmedAt: string | null
   phone: string
   accountType: AccountType | null
@@ -14,7 +15,8 @@ export interface User {
 }
 
 export interface LoginCredentials {
-  email: string
+  method: AuthMethod
+  identifier: string
   password: string
   rememberMe: boolean
 }
@@ -22,8 +24,8 @@ export interface LoginCredentials {
 export interface RegisterPayload {
   firstName: string
   lastName: string
-  email: string
-  phone: string
+  method: AuthMethod
+  identifier: string
   password: string
   returnPath?: string
   /**
@@ -39,4 +41,4 @@ export interface RegisterPayload {
  */
 export type RegisterResult =
   | { status: 'signed_in'; user: User }
-  | { status: 'confirmation_required'; email: string }
+  | { status: 'confirmation_required'; method: AuthMethod; identifier: string }

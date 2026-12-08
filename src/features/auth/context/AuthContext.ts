@@ -7,6 +7,7 @@ export interface AuthContextValue {
   isAuthenticated: boolean
   login: (credentials: LoginCredentials) => Promise<User>
   register: (payload: RegisterPayload) => Promise<RegisterResult>
+  confirmPhoneRegistration: (phone: string, code: string) => Promise<User>
   selectAccountType: (accountType: AccountType) => Promise<User>
   /** Vuelve a cargar `profiles` para la sesión actual, por ejemplo, después de editar los datos personales. */
   refreshProfile: () => Promise<User | null>

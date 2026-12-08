@@ -3,8 +3,10 @@ import { STORAGE_KEYS } from '@/config/app'
 import { ROUTES } from '@/config/routes'
 import { toAuthError, toDataError } from '@/features/auth/utils/authErrors'
 import { safeSignupReturnPath } from '@/features/auth/utils/redirect'
-import { requireSupabase, setSessionPersistence, supabase } from '@/lib/supabase'
+import { createIsolatedAuthClient, requireSupabase, setSessionPersistence, supabase } from '@/lib/supabase'
 import type { AccountType, LoginCredentials, RegisterPayload, User } from '@/types/user'
+import { normalizeBolivianMobile } from '@/utils/bolivianPhone'
+import { requireAuthChannel } from './authChannels.service'
 
 /* --------------------------------------------------------------------------
    Implementación de Supabase Auth (fase 2).
@@ -25,6 +27,8 @@ export interface AuthService {
   fetchProfile(authUser: SupabaseUser): Promise<User>
   login(credentials: LoginCredentials): Promise<SupabaseUser>
   register(payload: RegisterPayload): Promise<SignUpOutcome>
+  confirmPhoneRegistration(phone: string, code: string): Promise<SupabaseUser>
+  resendPhoneRegistration(phone: string): Promise<void>
   resendConfirmation(email: string): Promise<void>
   changePassword(input: { currentPassword: string; password: string; nonce: string }): Promise<'changed' | 'code_required'>
   requestPasswordChangeCode(): Promise<void>
@@ -48,8 +52,10 @@ function normalizeEmail(email: string): string {
   return email.trim().toLowerCase()
 }
 
-function normalizePhone(phone: string): string {
-  return phone.replace(/[\s-]/g, '')
+function requireMobile(phone: string): string {
+  const value = normalizeBolivianMobile(phone)
+  if (!value) throw new Error('Ingresa un celular boliviano válido de 8 dígitos.')
+  return value
 }
 
 /** Destino del enlace de confirmación de correo. Debe estar en la lista de URL permitidas de Supabase. */
@@ -62,7 +68,7 @@ function mapProfile(row: ProfileRow, authUser: SupabaseUser): User {
     id: row.id,
     firstName: row.first_name,
     lastName: row.last_name,
-    email: authUser.email ?? '',
+    email: authUser.email ?? null,
     emailConfirmedAt: authUser.email_confirmed_at ?? null,
     phone: row.phone ?? '',
     accountType: row.account_type,
@@ -111,11 +117,28 @@ const supabaseAuthService: AuthService = {
     return mapProfile(data, authUser)
   },
 
-  async login({ email, password, rememberMe }) {
+  async login({ method, identifier, password, rememberMe }) {
     const client = requireSupabase()
-    setSessionPersistence(rememberMe)
     try {
-      const { data, error } = await client.auth.signInWithPassword({ email: normalizeEmail(email), password })
+      const credentials = method === 'phone' ? { phone: requireMobile(identifier), password } : { email: normalizeEmail(identifier), password }
+      if (method === 'phone') {
+        await requireAuthChannel('phone')
+        const isolated = createIsolatedAuthClient()
+        const proof = await isolated.auth.signInWithPassword(credentials)
+        if (proof.error) throw proof.error
+        if (!proof.data.session || !proof.data.user?.phone_confirmed_at) {
+          await isolated.auth.signOut({ scope: 'local' })
+          throw new Error('Verifica tu celular antes de iniciar sesión.')
+        }
+        setSessionPersistence(rememberMe)
+        const { access_token, refresh_token } = proof.data.session
+        const signed = await client.auth.setSession({ access_token, refresh_token })
+        if (signed.error) throw signed.error
+        if (!signed.data.user || signed.data.user.id !== proof.data.user.id) throw new Error('No pudimos iniciar la sesión del celular verificado.')
+        return signed.data.user
+      }
+      setSessionPersistence(rememberMe)
+      const { data, error } = await client.auth.signInWithPassword(credentials)
       if (error) throw error
       return data.user
     } catch (error) {
@@ -123,35 +146,65 @@ const supabaseAuthService: AuthService = {
     }
   },
 
-  async register({ firstName, lastName, email, phone, password, accountType, returnPath }) {
+  async register({ firstName, lastName, method, identifier, password, accountType, returnPath }) {
     const client = requireSupabase()
-    setSessionPersistence(true)
     try {
+      const metadata = { first_name: firstName.trim(), last_name: lastName.trim(), account_type: accountType,
+        chambeaya_signup_return: safeSignupReturnPath(returnPath) }
+      if (method === 'phone') {
+        await requireAuthChannel('phone')
+        const isolated = createIsolatedAuthClient()
+        const { data, error } = await isolated.auth.signUp({ phone: requireMobile(identifier), password, options: { channel: 'sms', data: metadata } })
+        if (error) {
+          if (error.code === 'user_already_exists' || error.code === 'phone_exists') return { session: null, authUser: null }
+          throw error
+        }
+        if (data.session) {
+          await isolated.auth.signOut({ scope: 'local' })
+          throw new Error('El registro por celular requiere confirmación por SMS. Inténtalo más adelante.')
+        }
+        return { session: null, authUser: data.user }
+      }
+      setSessionPersistence(true)
       const { data, error } = await client.auth.signUp({
-        email: normalizeEmail(email),
+        email: normalizeEmail(identifier),
         password,
         options: {
           emailRedirectTo: emailRedirectUrl(),
-          // public.handle_new_user() sanea y valida el valor. Solo acepta 'client' | 'worker'.
-          data: {
-            first_name: firstName.trim(),
-            last_name: lastName.trim(),
-            phone: normalizePhone(phone),
-            account_type: accountType,
-            chambeaya_signup_return: safeSignupReturnPath(returnPath),
-          },
+          data: metadata,
         },
       })
-      if (error) throw error
-      // Con la confirmación por correo activa, una dirección existente devuelve un usuario sin identidades
-      // porque Supabase oculta la existencia de la cuenta. Informar el caso evita pedir que se revise un correo que no se envió.
-      if (data.user && data.user.identities?.length === 0) {
-        throw new Error('Ya existe una cuenta registrada con este correo. Inicia sesión o recupera tu contraseña.')
+      if (error) {
+        if (error.code === 'user_already_exists' || error.code === 'email_exists') return { session: null, authUser: null }
+        throw error
       }
       return { session: data.session, authUser: data.user }
     } catch (error) {
       throw toAuthError(error)
     }
+  },
+
+  async confirmPhoneRegistration(phone, code) {
+    await requireAuthChannel('phone')
+    const number = requireMobile(phone)
+    const isolated = createIsolatedAuthClient()
+    const { data, error } = await isolated.auth.verifyOtp({ phone: number, token: code, type: 'sms' })
+    if (error) throw toAuthError(error, 'sms')
+    if (!data.session || !data.user?.phone_confirmed_at || normalizeBolivianMobile(data.user.phone ?? '') !== number) {
+      throw new Error('No pudimos comprobar el número de celular.')
+    }
+    setSessionPersistence(true)
+    const { access_token, refresh_token } = data.session
+    const signed = await requireSupabase().auth.setSession({ access_token, refresh_token })
+    if (signed.error) throw toAuthError(signed.error)
+    if (!signed.data.user || signed.data.user.id !== data.user.id) throw new Error('No pudimos iniciar la sesión del celular verificado.')
+    return signed.data.user
+  },
+
+  async resendPhoneRegistration(phone) {
+    await requireAuthChannel('phone')
+    const { error } = await requireSupabase().auth.resend({ type: 'sms', phone: requireMobile(phone) })
+    if (error && error.code !== 'user_not_found' && error.code !== 'phone_exists') throw toAuthError(error, 'sms')
   },
 
   async resendConfirmation(email) {

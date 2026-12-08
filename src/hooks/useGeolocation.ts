@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GeoPoint } from '@/types/geo'
 
 export type GeolocationState =
@@ -21,33 +21,41 @@ const MESSAGES = {
  * Con `autoIfGranted`, la posición se lee sin mostrar el aviso únicamente si
  * el usuario ya concedió el permiso.
  */
-export function useGeolocation({ autoIfGranted = false, maximumAge = 5 * 60_000 }: {
+export function useGeolocation({ autoIfGranted = false, maximumAge = 5 * 60_000, enableHighAccuracy = false }: {
   autoIfGranted?: boolean
   maximumAge?: number
+  enableHighAccuracy?: boolean
 } = {}) {
   const [state, setState] = useState<GeolocationState>({ status: 'idle' })
+  const latest = useRef(0)
+
+  useEffect(() => () => { latest.current += 1 }, [])
 
   const request = useCallback(() => {
-    if (!('geolocation' in navigator)) {
+    const attempt = ++latest.current
+    if (!navigator.geolocation) {
       setState({ status: 'unavailable', message: MESSAGES.unsupported })
       return
     }
     setState((current) => ({ status: 'requesting', point: 'point' in current ? current.point : null }))
     navigator.geolocation.getCurrentPosition(
-      (position) =>
+      (position) => {
+        if (attempt !== latest.current) return
         setState({
           status: 'granted',
           point: { lat: position.coords.latitude, lng: position.coords.longitude },
           accuracy: position.coords.accuracy,
-        }),
+        })
+      },
       (error) => {
+        if (attempt !== latest.current) return
         if (error.code === error.PERMISSION_DENIED) setState({ status: 'denied', message: MESSAGES.denied })
         else if (error.code === error.TIMEOUT) setState({ status: 'error', message: MESSAGES.timeout })
         else setState({ status: 'unavailable', message: MESSAGES.unavailable })
       },
-      { enableHighAccuracy: false, timeout: 10_000, maximumAge },
+      { enableHighAccuracy, timeout: 10_000, maximumAge },
     )
-  }, [maximumAge])
+  }, [enableHighAccuracy, maximumAge])
 
   useEffect(() => {
     if (!autoIfGranted || !navigator.permissions?.query) return

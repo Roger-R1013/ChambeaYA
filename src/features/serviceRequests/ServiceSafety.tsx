@@ -18,7 +18,7 @@ export function ServiceSafety({ request, userId, children }: { request: ServiceR
       <Alert tone="info"><strong>Contrata con seguridad.</strong> Evita transferencias anticipadas injustificadas. Mantén tus acuerdos en ChambeaYA! y protege tus contraseñas y códigos de acceso. Si te solicitan un pago sospechoso, repórtalo aquí.</Alert>
     )}
     {request.status === 'accepted' && !request.completed_at
-      ? <Presence request={request} isClient={isClient}>{children}</Presence> : children}
+      ? <div id="service-presence" className="scroll-mt-20 space-y-4"><Presence request={request} isClient={isClient}>{children}</Presence></div> : children}
     <InteractionReport userId={userId} requestId={request.id} target={isClient ? request.worker_id : request.client_id}
       targetName={isClient ? request.worker_name : request.client_name} />
   </>

@@ -1,158 +1,86 @@
 import { useRef, useState, type ChangeEvent } from 'react'
-import { Camera, CheckCircle2, Eye, IdCard, RefreshCw, Upload, UserRound, type LucideIcon } from 'lucide-react'
+import { Camera, Upload } from 'lucide-react'
 import { Alert } from '@/components/ui/Alert'
-import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Skeleton } from '@/components/ui/LoadingState'
 import { verificationService } from '@/services/verification.service'
-import type { IdentityDocument, IdentityDocumentKind } from '@/types/profile'
+import type { IdentityDocument } from '@/types/profile'
 import { IMAGE_MIME_TYPES, validateUploadFile } from '@/utils/files'
-import { useIdentityDocuments } from '../hooks/useVerificationData'
-import { openPrivateFile } from '../openPrivateFile'
+import { PrivateFilePreview } from './PrivateFilePreview'
 
-
-const KIND_META: Record<IdentityDocumentKind, { title: string; hint: string; icon: LucideIcon; capture: 'user' | 'environment' }> = {
-  id_front: {
-    title: 'Anverso del documento',
-    hint: 'Carnet de identidad por delante, completo y legible.',
-    icon: IdCard,
-    capture: 'environment',
-  },
-  id_back: {
-    title: 'Reverso del documento',
-    hint: 'Carnet de identidad por detrás, sin reflejos.',
-    icon: IdCard,
-    capture: 'environment',
-  },
-  selfie: {
-    title: 'Selfie',
-    hint: 'Tu rostro de frente, con buena luz y sin lentes oscuros.',
-    icon: UserRound,
-    capture: 'user',
-  },
+const SIDES = {
+  id_front: { title: 'Parte delantera del carnet', hint: 'Muestra el carnet completo y asegúrate de que se pueda leer.' },
+  id_back: { title: 'Parte trasera del carnet', hint: 'Evita los reflejos y muestra toda la parte trasera.' },
 }
+type Side = keyof typeof SIDES
 
-function DocumentSlot({
-  userId,
-  kind,
-  document,
-  editable,
-  onChanged,
-}: {
+function DocumentSlot({ userId, kind, document, onSaved, beginOperation }: {
   userId: string
-  kind: IdentityDocumentKind
+  kind: Side
   document?: IdentityDocument
-  editable: boolean
-  onChanged: () => void
+  onSaved: (document: IdentityDocument) => void
+  beginOperation: () => (() => void) | null
 }) {
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [busy, setBusy] = useState<'upload' | 'open' | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const meta = KIND_META[kind]
-  const Icon = meta.icon
+  const input = useRef<HTMLInputElement>(null)
+  const camera = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const { title, hint } = SIDES[kind]
 
   async function handleFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
+    const file = event.currentTarget.files?.[0]
+    event.currentTarget.value = ''
+    if (!file || busy) return
     const invalid = validateUploadFile(file, IMAGE_MIME_TYPES)
-    if (invalid) {
-      setError(invalid)
-      return
-    }
-    setError(null)
-    setBusy('upload')
+    if (invalid) { setError(invalid); return }
+    const end = beginOperation()
+    if (!end) return
+    setBusy(true)
+    setError('')
     try {
-      await verificationService.uploadIdentityDocument(userId, kind, file, document)
-      onChanged()
+      onSaved(await verificationService.uploadIdentityDocument(userId, kind, file, document))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'No se pudo subir la imagen.')
+      setError(cause instanceof Error ? cause.message : 'No se pudo subir la imagen. Selecciónala de nuevo para reintentar.')
     } finally {
-      setBusy(null)
-    }
-  }
-
-  async function handleOpen() {
-    if (!document) return
-    setError(null)
-    setBusy('open')
-    try {
-      await openPrivateFile(() => verificationService.getIdentityDocumentUrl(document.storagePath))
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'No se pudo abrir la imagen.')
-    } finally {
-      setBusy(null)
+      setBusy(false)
+      end()
     }
   }
 
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-border/70 bg-white p-4 shadow-xs">
-      <div className="flex items-start gap-3">
-        <span
-          className={
-            document
-              ? 'flex size-10 shrink-0 items-center justify-center rounded-md bg-success-50 text-success-700'
-              : 'flex size-10 shrink-0 items-center justify-center rounded-md bg-surface-muted text-ink-subtle'
-          }
-        >
-          {document ? <CheckCircle2 className="size-5" strokeWidth={2} aria-hidden /> : <Icon className="size-5" strokeWidth={2} aria-hidden />}
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-label font-semibold text-ink">{meta.title}</p>
-          <p className="text-caption text-ink-muted">{meta.hint}</p>
-        </div>
-        <Badge tone={document ? 'success' : 'neutral'}>{document ? 'Cargado' : 'Pendiente'}</Badge>
+    <li className="flex min-w-0 flex-col gap-3 rounded-md border border-border p-4">
+      <div>
+        <h3 className="text-body font-semibold text-ink">{title}</h3>
+        <p id={`hint-${kind}`} className="text-label text-ink-muted">{hint}</p>
       </div>
-
+      <p role="status" className="text-label font-semibold text-ink">{busy ? 'Subiendo fotografía…' : document ? 'Fotografía cargada' : 'Fotografía pendiente'}</p>
       {error && <Alert>{error}</Alert>}
-
+      <input ref={input} type="file" accept={IMAGE_MIME_TYPES.join(',')} hidden disabled={busy} onChange={handleFile} />
+      <input ref={camera} type="file" accept={IMAGE_MIME_TYPES.join(',')} capture="environment" hidden disabled={busy} onChange={handleFile} />
       <div className="flex flex-wrap gap-2">
-        <input
-          ref={inputRef}
-          id={`identity-${kind}`}
-          type="file"
-          accept={IMAGE_MIME_TYPES.join(',')}
-          capture={meta.capture}
-          className="sr-only"
-          onChange={handleFile}
-          disabled={!editable || busy !== null}
-          tabIndex={-1}
-          aria-hidden
-        />
-        {editable && (
-          <Button
-            variant={document ? 'outline' : 'secondary'}
-            size="sm"
-            leftIcon={document ? RefreshCw : kind === 'selfie' ? Camera : Upload}
-            onClick={() => inputRef.current?.click()}
-            isLoading={busy === 'upload'}
-            loadingText="Subiendo..."
-            disabled={busy !== null}
-            aria-label={`${document ? 'Reemplazar' : 'Subir'} ${meta.title.toLowerCase()}`}
-          >
-            {document ? 'Reemplazar' : kind === 'selfie' ? 'Tomar o subir selfie' : 'Subir imagen'}
-          </Button>
-        )}
-        {document && (
-          <Button variant="ghost" size="sm" leftIcon={Eye} onClick={handleOpen} isLoading={busy === 'open'} disabled={busy !== null}>
-            Ver
-          </Button>
-        )}
+        <Button variant="secondary" leftIcon={Upload} onClick={() => input.current?.click()} disabled={busy}
+          aria-label={`${document ? 'Reemplazar' : 'Seleccionar foto de'} ${title.toLowerCase()}`} aria-describedby={`hint-${kind}`}>
+          {document ? 'Reemplazar foto' : 'Seleccionar foto'}
+        </Button>
+        <Button variant="outline" leftIcon={Camera} onClick={() => camera.current?.click()} disabled={busy}
+          aria-label={`Tomar foto de ${title.toLowerCase()}`}>Tomar foto</Button>
       </div>
+      {document && <PrivateFilePreview key={document.storagePath} label={title} disabled={busy}
+        load={() => verificationService.getIdentityDocumentUrl(document.storagePath)} />}
     </li>
   )
 }
 
-export function IdentityVerificationPanel({ userId }: { userId: string }) {
-  const state = useIdentityDocuments(userId)
-  if (state.status === 'loading') return <Skeleton className="h-24 w-full" />
-  if (state.status === 'error') return <Alert>{state.error.message}</Alert>
-  const documents = state.data ?? []
+export function IdentityVerificationPanel({ userId, documents, onSaved, beginOperation }: {
+  userId: string
+  documents: IdentityDocument[]
+  onSaved: (document: IdentityDocument) => void
+  beginOperation: (kind: Side) => (() => void) | null
+}) {
   return (
     <ul className="grid gap-3 sm:grid-cols-2">
       {(['id_front', 'id_back'] as const).map((kind) => (
-        <DocumentSlot key={kind} userId={userId} kind={kind} editable
-          document={documents.find((item) => item.kind === kind)} onChanged={state.reload} />
+        <DocumentSlot key={kind} userId={userId} kind={kind} document={documents.find((item) => item.kind === kind)}
+          onSaved={onSaved} beginOperation={() => beginOperation(kind)} />
       ))}
     </ul>
   )

@@ -1,5 +1,6 @@
 import { requireSupabase } from '@/lib/supabase'
 import { securityError } from '@/services/professionalSecurity.service'
+import type { GeoPoint } from '@/types/geo'
 import type {
   RequestAction, RequestRole, ServiceRequestDetail, ServiceRequestInput, ServiceRequestListItem,
 } from '@/types/serviceRequest'
@@ -13,6 +14,11 @@ const MESSAGES: Record<string, string> = {
   service_request_invalid_schedule: 'Elige una fecha y hora futuras, en horario de Bolivia.',
   service_request_invalid_price: 'Ingresa un importe positivo en Bs con hasta dos decimales.',
   service_request_worker_unavailable: 'El profesional ya no está disponible para recibir solicitudes nuevas.',
+  service_request_destination_required: 'Confirma en el mapa el lugar donde necesitas el servicio.',
+  service_request_attempt_changed: 'Es posible que este intento ya tenga una solicitud registrada. Comprueba el envío original.',
+  service_request_attempt_closed: 'Este intento de envío ya se cerró.',
+  service_request_outside_coverage: 'Esta ubicación está fuera de la zona de trabajo del profesional seleccionado.',
+  journey_invalid_destination: 'Elige un punto dentro del área metropolitana de Santa Cruz.',
   service_request_invalid_category: 'El profesional ya no ofrece esta especialidad.',
   service_request_unavailable: 'La solicitud ya no está disponible.',
   service_request_changed: 'La solicitud cambió. Actualiza el detalle antes de volver a intentarlo.',
@@ -20,8 +26,20 @@ const MESSAGES: Record<string, string> = {
   service_request_action_denied: 'Esta acción ya no está disponible para tu cuenta.',
 }
 
+const CREATE_REJECTIONS = new Set([
+  'client_only', 'interaction_restricted', 'professional_approval_required',
+  'service_request_invalid_worker', 'service_request_invalid_details', 'service_request_invalid_schedule',
+  'service_request_invalid_price', 'service_request_worker_unavailable', 'service_request_destination_required',
+  'service_request_outside_coverage', 'journey_invalid_destination', 'service_request_invalid_category',
+])
+
+export function wasRequestRejected(error: unknown) {
+  return error instanceof Error && 'code' in error && typeof error.code === 'string' && CREATE_REJECTIONS.has(error.code)
+}
+
 function requestError(error: { message: string; code?: string }, fallback: string) {
-  return Object.hasOwn(MESSAGES, error.message) ? new Error(MESSAGES[error.message]) : securityError(error, fallback)
+  const message = Object.hasOwn(MESSAGES, error.message) ? MESSAGES[error.message] : undefined
+  return message ? Object.assign(new Error(message), { code: error.message }) : securityError(error, fallback)
 }
 
 export const serviceRequests = {
@@ -57,10 +75,35 @@ export const serviceRequests = {
       p_address: input.address,
       p_reference: input.reference || null,
       p_budget_bob: input.budget,
-    })
-    if (error) throw requestError(error, 'No se pudo enviar la solicitud.')
-    if (typeof data !== 'string') throw new Error('No se pudo confirmar el envío. Inténtalo nuevamente.')
+      p_destination_lat: input.destination.lat,
+      p_destination_lng: input.destination.lng,
+    }).abortSignal(AbortSignal.timeout(15_000))
+    if (error) {
+      const failure = requestError(error, 'No se pudo enviar la solicitud.')
+      throw CREATE_REJECTIONS.has(error.message) ? Object.assign(failure, { code: error.message }) : failure
+    }
+    if (data !== input.requestId) throw new Error('No se pudo confirmar el envío.')
     return data
+  },
+
+  async discardAttempt(id: string): Promise<'registered' | 'closed'> {
+    const { data, error } = await requireSupabase().rpc('discard_service_request_attempt', { p_request_id: id })
+      .abortSignal(AbortSignal.timeout(15_000))
+    if (error) throw requestError(error, 'No se pudo comprobar si el intento puede descartarse. Vuelve a consultar su estado.')
+    if (data !== 'registered' && data !== 'closed') throw new Error('No se pudo comprobar si el intento quedó cerrado.')
+    return data
+  },
+
+  async checkCoverage(workerId: string, point: GeoPoint, signal: AbortSignal): Promise<boolean> {
+    const { data, error } = await requireSupabase().rpc('check_service_request_coverage', {
+      p_worker_id: workerId, p_lat: point.lat, p_lng: point.lng,
+    }).abortSignal(AbortSignal.any([signal, AbortSignal.timeout(12_000)]))
+    if (error) {
+      if (error.message === 'service_request_outside_coverage') return false
+      throw requestError(error, 'No se pudo comprobar la cobertura. Vuelve a intentarlo.')
+    }
+    if (data !== true) throw new Error('No se pudo comprobar la cobertura. Vuelve a intentarlo.')
+    return true
   },
 
   async respond(request: ServiceRequestDetail, action: RequestAction, amount: number | null, note: string): Promise<void> {

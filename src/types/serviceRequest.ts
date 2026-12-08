@@ -30,6 +30,7 @@ export interface ServiceOffer {
 
 export interface ServiceRequestDetail extends ServiceRequestSummary {
   journey_status?: JourneyStatus | null
+  destination_confirmed_at?: string | null
   review_submitted: boolean | null
   worker_avatar_url: string | null
   client_id: string
@@ -52,6 +53,9 @@ export interface ServiceRequestInput {
   address: string
   reference: string
   budget: number | null
+  destination: GeoPoint
 }
+
+import type { GeoPoint } from './geo'
 import type { JourneyStatus } from './serviceJourney'
 

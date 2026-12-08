@@ -1,10 +1,9 @@
-import { useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { LocateFixed, LogOut, PenLine } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Section } from '@/components/layout/Section'
 import { Alert } from '@/components/ui/Alert'
-import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { buttonStyles } from '@/components/ui/button.styles'
@@ -12,6 +11,7 @@ import { ROUTES } from '@/config/routes'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { NotificationSettings } from '@/features/settings/NotificationSettings'
 import { PasswordSettings } from '@/features/settings/PasswordSettings'
+import { AccessSettings } from '@/features/settings/AccessSettings'
 import type { User } from '@/types/user'
 import { formatPhone, getFullName } from '@/utils/format'
 
@@ -24,18 +24,7 @@ function AccountSettings({ user }: { user: User }) {
           <dd className="wrap-break-word text-body text-ink">{getFullName(user)}</dd>
         </div>
         <div>
-          <dt className="text-caption text-ink-subtle">Correo electrónico</dt>
-          <dd className="flex flex-wrap items-center gap-2">
-            <span className="min-w-0 wrap-break-word text-body text-ink">{user.email || 'Sin registrar'}</span>
-            {user.email && (
-              <Badge tone={user.emailConfirmedAt ? 'success' : 'warning'}>
-                {user.emailConfirmedAt ? 'Confirmado' : 'Pendiente de confirmación'}
-              </Badge>
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-caption text-ink-subtle">Teléfono</dt>
+          <dt className="text-caption text-ink-subtle">Teléfono de contacto</dt>
           <dd className="text-body text-ink">{user.phone ? formatPhone(user.phone) : 'Sin registrar'}</dd>
         </div>
         <div>
@@ -126,6 +115,13 @@ function SessionSettings() {
 
 export function SettingsPage() {
   const { user } = useAuth()
+  const { hash } = useLocation()
+  const userId = user?.id
+  useEffect(() => {
+    if (!userId || hash !== '#settings-password') return
+    const frame = requestAnimationFrame(() => document.getElementById('settings-password')?.scrollIntoView({ block: 'start' }))
+    return () => cancelAnimationFrame(frame)
+  }, [hash, userId])
   if (!user) return null
 
   return (
@@ -138,7 +134,8 @@ export function SettingsPage() {
           </Section>
         </Card>
         <Card padding="lg">
-          <Section id="settings-password" title="Contraseña y seguridad">
+          <Section id="settings-password" title="Seguridad y acceso">
+            <AccessSettings key={`access:${user.id}`} userId={user.id} />
             <PasswordSettings key={user.id} />
           </Section>
         </Card>
@@ -151,10 +148,10 @@ export function SettingsPage() {
           <Section
             id="settings-notifications"
             title="Notificaciones"
-            description="Estas preferencias quedan guardadas en tu cuenta. La entrega de avisos de la plataforma aún no está habilitada."
+              description="Elige cuáles novedades muestran un aviso breve mientras usas ChambeaYA!."
           >
             <NotificationSettings userId={user.id} accountType={user.accountType} />
-            <p className="text-caption text-ink-muted">La verificación y los mensajes esenciales de tu cuenta funcionan por separado.</p>
+              <p className="text-caption text-ink-muted">El historial y el contador conservan las notificaciones de tu cuenta y tus servicios.</p>
           </Section>
         </Card>
         <Card padding="lg">

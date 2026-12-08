@@ -10,10 +10,10 @@ export function LoginPage() {
   return (
     <div className="animate-fade-up">
       <AuthPageHeader
-        title="Bienvenido de nuevo"
+        title="Bienvenido a ChambeaYA!"
         description={professional
           ? 'Inicia sesión con tu cuenta de cliente para continuar la solicitud.'
-          : 'Ingresa a tu cuenta para encontrar servicios cerca de ti.'}
+          : 'Inicia sesión para continuar.'}
         backTo={professional ?? ROUTES.publicHome}
       />
       <LoginForm />

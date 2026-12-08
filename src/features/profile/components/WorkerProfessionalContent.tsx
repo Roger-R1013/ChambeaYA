@@ -3,20 +3,19 @@ import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ROUTES } from '@/config/routes'
-import { useCatalogCategories, useServiceZones, useWorkerProfile } from '@/features/profile/hooks/useProfileData'
+import { useCatalogCategories, useWorkerProfile } from '@/features/profile/hooks/useProfileData'
 import { WorkerProfessionalForm } from './WorkerProfessionalForm'
 
-export function WorkerProfessionalContent({ userId, registration = false }: { userId: string; registration?: boolean }) {
+export function WorkerProfessionalContent({ userId }: { userId: string }) {
   const profileState = useWorkerProfile(userId)
   const categoriesState = useCatalogCategories()
-  const zonesState = useServiceZones()
 
-  if (profileState.status === 'loading' || categoriesState.status === 'loading' || zonesState.status === 'loading') {
+  if (profileState.status === 'loading' || categoriesState.status === 'loading') {
     return <LoadingState label="Cargando tu perfil profesional..." />
   }
 
-  if (profileState.status === 'error' || categoriesState.status === 'error' || zonesState.status === 'error') {
-    const error = profileState.error ?? categoriesState.error ?? zonesState.error
+  if (profileState.status === 'error' || categoriesState.status === 'error') {
+    const error = profileState.error ?? categoriesState.error
     return (
       <div className="flex flex-col items-start gap-4">
         <Alert>{error?.message ?? 'No se pudo cargar la información.'}</Alert>
@@ -38,9 +37,7 @@ export function WorkerProfessionalContent({ userId, registration = false }: { us
       userId={userId}
       profile={profileState.data}
       categories={categoriesState.data}
-      zones={zonesState.data}
       onSaved={profileState.reload}
-      canConfigureLocation={!registration && profileState.data.verificationStatus === 'verified'}
     />
   )
 }
