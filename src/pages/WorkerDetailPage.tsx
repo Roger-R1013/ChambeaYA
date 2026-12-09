@@ -33,7 +33,7 @@ function WorkerSpecialties({ categoryIds }: { categoryIds: string[] }) {
   if (categories.status === 'success' && specialties.length === 0) return null
 
   return (
-    <Section id="public-worker-specialties" title="Especialidades">
+    <Section id="public-worker-specialties" title="Especialidades" className="gap-2 border-t border-border/70 pt-3">
       {categories.status === 'loading' && <LoadingState label="Cargando especialidades..." className="py-3" />}
       {categories.status === 'error' && <Alert>{categories.error.message}</Alert>}
       {specialties.length > 0 && (
@@ -54,14 +54,14 @@ function ProfessionalInformation({ worker }: { worker: WorkerDetail }) {
   const experience = worker.experienceYears
 
   return (
-    <Card padding="lg" className="flex flex-col gap-6">
+    <Card className="flex flex-col gap-3">
       {description && (
-        <Section id="public-worker-description" title="Descripción profesional">
-          <p className="wrap-break-word text-body whitespace-pre-wrap text-ink-muted">{description}</p>
+        <Section id="public-worker-description" title="Descripción profesional" className="gap-1.5">
+          <p className="wrap-anywhere text-body whitespace-pre-wrap text-ink-muted">{description}</p>
         </Section>
       )}
-      <Section id="public-worker-experience" title="Experiencia y cobertura">
-        <dl className="grid gap-3 text-label sm:grid-cols-2">
+      <Section id="public-worker-experience" title="Experiencia y cobertura" className={description ? 'gap-2 border-t border-border/70 pt-3' : 'gap-2'}>
+        <dl className="flex flex-wrap gap-x-6 gap-y-2 rounded-md bg-surface/70 p-2.5 text-label">
           {experience !== null && (
             <div>
               <dt className="flex items-center gap-2.5 text-ink-subtle">
@@ -105,20 +105,20 @@ function WorkerRequestAction({ worker, backTo }: { worker: WorkerDetail; backTo?
   const requestPath = buildRequestWorkerPath(worker.id, backTo)
   if (user) {
     const path = user.accountType ? requestPath : withReturnPath(ROUTES.accountType, requestPath)
-    return <Link to={path} className={buttonStyles({ variant: 'cta', className: 'self-start' })}>Solicitar servicio</Link>
+    return <Link to={path} className={buttonStyles({ variant: 'cta', className: 'w-full lg:w-auto' })}>Solicitar servicio</Link>
   }
 
   return (
-    <div className="flex flex-col items-start gap-3">
+    <div className="flex min-w-0 flex-col gap-2 lg:items-end">
       <Button variant="cta" aria-expanded={showOptions} onClick={() => setShowOptions((visible) => !visible)}>Solicitar servicio</Button>
       {showOptions && (
-        <Card className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2">
           <Alert tone="info">Para solicitar un servicio, inicia sesión o crea una cuenta de cliente.</Alert>
           <div className="flex flex-wrap gap-2">
             <Link to={withReturnPath(ROUTES.login, requestPath)} className={buttonStyles({ variant: 'outline' })}>Iniciar sesión</Link>
             <Link to={withReturnPath(ROUTES.register, requestPath)} className={buttonStyles()}>Crear cuenta</Link>
           </div>
-        </Card>
+        </div>
       )}
     </div>
   )
@@ -143,8 +143,8 @@ export function WorkerDetailPage() {
   const price = worker?.pricingMode === 'quote' ? null : worker?.startingPrice
 
   return (
-    <div className="container-app flex flex-col gap-6 pt-6 md:pt-8">
-      <PageHeader title="Perfil del profesional" backTo={backTo ?? (user?.accountType ? ROUTES.home : ROUTES.publicHome)} />
+    <div className="container-app flex max-w-7xl flex-col gap-3 pt-3 sm:gap-4 sm:pt-5">
+      <PageHeader title="Perfil del profesional" className="items-center [&_h1]:text-heading" backTo={backTo ?? (user?.accountType ? ROUTES.home : ROUTES.publicHome)} />
 
       {state.status === 'loading' && <LoadingState label="Cargando perfil..." />}
 
@@ -165,17 +165,20 @@ export function WorkerDetailPage() {
 
       {worker && (
         <>
-          <Card padding="lg" className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
-            <Avatar
-              name={getFullName(worker)}
-              src={worker.avatarUrl}
-              size="xl"
-              status={AVAILABILITY_META[worker.availability].avatarStatus}
-            />
-            <div className="flex min-w-0 flex-1 flex-col items-center gap-2 sm:items-start">
-              <h2 className="wrap-break-word text-title text-ink">{getFullName(worker)}</h2>
-              <p className="wrap-break-word text-body text-ink-muted">{worker.profession}</p>
-              <div className="flex flex-wrap items-center justify-center gap-3">
+          <Card className="grid items-center gap-3 border-t-2 border-t-primary-500 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:gap-x-6">
+            <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 sm:gap-x-4">
+              <Avatar
+                name={getFullName(worker)}
+                src={worker.avatarUrl}
+                size="lg"
+                className="sm:row-span-2 sm:size-20"
+                status={AVAILABILITY_META[worker.availability].avatarStatus}
+              />
+              <div className="min-w-0 sm:self-end">
+                <h2 className="wrap-anywhere text-title leading-tight text-ink sm:text-display sm:leading-tight">{getFullName(worker)}</h2>
+                <p className="mt-0.5 wrap-anywhere text-body font-medium text-ink-muted">{worker.profession}</p>
+              </div>
+              <div className="col-span-2 flex flex-wrap items-center gap-1.5 sm:col-span-1 sm:self-start">
                 <Badge tone={AVAILABILITY_META[worker.availability].tone} dot>
                   {AVAILABILITY_META[worker.availability].label}
                 </Badge>
@@ -183,33 +186,36 @@ export function WorkerDetailPage() {
                   ? <Badge tone="success" icon={ShieldCheck}>Identidad verificada</Badge>
                   : <Badge tone="neutral">Identidad sin verificar</Badge>}
                 {worker.zoneName && (
-                  <span className="inline-flex items-center gap-1 text-caption text-ink-muted">
-                    <MapPin className="size-3.5 text-primary-600" strokeWidth={2} aria-hidden />
-                    <span className="sr-only">Zona de cobertura: </span>
-                    {worker.zoneName}
+                  <span className="inline-flex min-w-0 items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-caption text-ink-muted">
+                    <MapPin className="size-3.5 shrink-0 text-primary-600" strokeWidth={2} aria-hidden />
+                    <span className="wrap-anywhere"><span className="sr-only">Zona de cobertura: </span>{worker.zoneName}</span>
                   </span>
                 )}
               </div>
             </div>
-            {(price || pricing) && (
-              <p className="flex flex-col sm:items-end">
-                <span className="text-micro font-medium tracking-wide text-ink-subtle uppercase">
-                  {price ? 'Desde' : 'Modalidad de cobro'}
-                </span>
-                <span className="text-title text-ink">
-                  {price ? formatMoney(price) : pricing?.label}
-                  {price && pricing?.unit && <span className="ml-1 text-label text-ink-muted">{pricing.unit}</span>}
-                </span>
-              </p>
-            )}
+            <div className="flex min-w-0 flex-col gap-2 border-t border-border/70 pt-3 empty:hidden lg:items-end lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5 lg:text-right">
+              {(price || pricing) && (
+                <p className="flex flex-wrap items-baseline gap-x-2 lg:flex-col lg:items-end">
+                  <span className="text-caption text-ink-subtle">{price ? 'Desde' : 'Modalidad de cobro'}</span>
+                  <span className="text-heading text-ink">
+                    {price ? formatMoney(price) : pricing?.label}
+                    {price && pricing?.unit && <span className="ml-1 text-label text-ink-muted">{pricing.unit}</span>}
+                  </span>
+                </p>
+              )}
+              <WorkerRequestAction key={worker.id} worker={worker} backTo={backTo} />
+            </div>
           </Card>
-          <WorkerRequestAction key={worker.id} worker={worker} backTo={backTo} />
+          <div className="grid items-start gap-3 sm:gap-4 lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]">
+            <div className="flex min-w-0 flex-col gap-3 sm:gap-4">
+              <ProfessionalInformation worker={worker} />
+              <PublicProfessionalCertificates key={`${worker.id}:${user?.id ?? 'public'}`} workerId={worker.id} />
+              <WorkerReviewsSection key={worker.id} workerId={worker.id} />
+            </div>
+            <PortfolioSection key={`portfolio:${worker.id}:${user?.id ?? 'public'}`} workerId={worker.id} compact
+              canReport={Boolean(user?.accountType === 'client' && user?.id !== worker.id)} />
+          </div>
           {user?.accountType && user.id !== worker.id && <InteractionReport userId={user.id} target={worker.id} targetName={getFullName(worker)} />}
-          <ProfessionalInformation worker={worker} />
-          <PublicProfessionalCertificates key={`${worker.id}:${user?.id ?? 'public'}`} workerId={worker.id} />
-          <PortfolioSection key={`portfolio:${worker.id}:${user?.id ?? 'public'}`} workerId={worker.id}
-            canReport={Boolean(user?.accountType === 'client' && user?.id !== worker.id)} />
-          <WorkerReviewsSection key={worker.id} workerId={worker.id} />
         </>
       )}
     </div>

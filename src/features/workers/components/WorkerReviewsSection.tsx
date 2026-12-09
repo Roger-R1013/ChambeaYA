@@ -28,8 +28,8 @@ export function WorkerReviewsSection({ workerId }: { workerId: string }) {
   const next = pages.data?.next
 
   return (
-    <Card padding="lg">
-      <Section id="worker-reviews" title="Reputación y reseñas">
+    <Card>
+      <Section id="worker-reviews" title="Reputación y reseñas" className="gap-2.5">
         {reputation.status === 'loading' && <LoadingState label="Cargando reputación..." className="py-3" />}
         {reputation.status === 'error' && (
           <div className="flex flex-wrap items-center gap-2">
@@ -38,20 +38,20 @@ export function WorkerReviewsSection({ workerId }: { workerId: string }) {
           </div>
         )}
         {stats && (
-          <dl className="grid gap-3 rounded-md bg-surface p-4 text-label sm:grid-cols-3">
-            <div>
+          <dl className="flex flex-wrap gap-x-4 gap-y-2 rounded-md bg-surface/70 p-2.5 text-caption">
+            <div className="min-w-0 flex-1 basis-28">
               <dt className="text-ink-muted">Servicios realizados</dt>
-              <dd className="mt-1 text-heading text-ink">{stats.completedServices}</dd>
+              <dd className="text-label font-semibold text-ink">{stats.completedServices}</dd>
             </div>
-            <div>
+            <div className="min-w-0 flex-1 basis-28">
               <dt className="text-ink-muted">Calificación promedio</dt>
-              <dd className="mt-1">{stats.averageRating === null
+              <dd>{stats.averageRating === null
                 ? 'Sin valoraciones todavía'
                 : <Rating value={stats.averageRating} ratingCount={stats.ratingCount} />}</dd>
             </div>
-            <div>
+            <div className="min-w-0 flex-1 basis-28">
               <dt className="text-ink-muted">Valoraciones positivas</dt>
-              <dd className="mt-1">{stats.positivePercent === null ? 'Sin valoraciones todavía' : PERCENT.format(stats.positivePercent / 100)}</dd>
+              <dd className="text-label font-semibold">{stats.positivePercent === null ? 'Sin valoraciones todavía' : PERCENT.format(stats.positivePercent / 100)}</dd>
             </div>
           </dl>
         )}
@@ -68,7 +68,7 @@ export function WorkerReviewsSection({ workerId }: { workerId: string }) {
         ) : (
           <ul className="divide-y divide-border/70" aria-label="Reseñas de clientes">
             {pages.data.reviews.map((review) => (
-              <li key={review.id} className="flex flex-col gap-1.5 py-3">
+              <li key={review.id} className="flex flex-col gap-1 py-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-x-3">
                   <p className="text-label font-semibold text-ink">
                     {review.author_initial ? 'Cliente ' + review.author_initial + '.' : 'Cliente de ChambeaYA!'}
