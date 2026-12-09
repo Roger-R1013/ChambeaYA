@@ -9,6 +9,7 @@ const MESSAGES: Record<string, string> = {
   journey_destination_locked: 'El destino ya no se puede cambiar después de iniciar el recorrido.',
   journey_destination_agreed: 'Este recorrido usa el destino que se confirmó en la solicitud.',
   journey_destination_required: 'El cliente debe confirmar el destino antes de iniciar el recorrido.',
+  journey_initial_fix_unavailable: 'La lectura inicial ya no está disponible o perdió vigencia. Vuelve a obtener tu ubicación.',
   journey_ended: 'El seguimiento de esta sesión terminó. Actualiza la pantalla.',
   journey_session_active: 'Ya hay un dispositivo compartiendo la ubicación de este recorrido.',
   journey_arrival_session_required: 'Retoma el seguimiento en este dispositivo para confirmar tu llegada.',
@@ -42,6 +43,11 @@ async function mutate(rpc: JourneyMutation, params: Record<string, unknown>) {
   return data
 }
 
+function positionArgs(position: GeoPosition) {
+  return { p_lat: position.lat, p_lng: position.lng, p_accuracy: position.accuracy,
+    p_captured_at: new Date(position.timestamp).toISOString() }
+}
+
 export const serviceJourney = {
   async get(id: string, signal: AbortSignal): Promise<JourneySnapshot | null> {
     const { data, error, status } = await requireSupabase().rpc('get_service_journey', { p_request_id: id }).abortSignal(signal)
@@ -52,16 +58,15 @@ export const serviceJourney = {
   setDestination(id: string, point: GeoPoint, reference: string) {
     return mutate('set_service_destination', { p_request_id: id, p_lat: point.lat, p_lng: point.lng, p_reference: reference })
   },
-  start(id: string, session: string) {
-    return mutate('start_service_journey', { p_request_id: id, p_session_id: session })
+  start(id: string, session: string, position: GeoPosition) {
+    return mutate('start_service_journey', { p_request_id: id, p_session_id: session, ...positionArgs(position) })
   },
   heartbeat(id: string, session: string) {
     return mutate('heartbeat_service_journey', { p_request_id: id, p_session_id: session })
   },
   async publish(id: string, session: string, position: GeoPosition): Promise<boolean> {
     return (await mutate('publish_service_position', {
-      p_request_id: id, p_session_id: session, p_lat: position.lat, p_lng: position.lng,
-      p_accuracy: position.accuracy, p_captured_at: new Date(position.timestamp).toISOString(),
+      p_request_id: id, p_session_id: session, ...positionArgs(position),
     })) === true
   },
   finish(id: string, action: JourneyEnd, session?: string) {

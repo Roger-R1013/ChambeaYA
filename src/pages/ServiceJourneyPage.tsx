@@ -109,10 +109,10 @@ function WorkerControls({
           <div className="flex flex-wrap gap-2">
             {gps.phase === 'idle' && status !== 'en_route' && hasDestination && (
               <Button leftIcon={Navigation} disabled={!online} onClick={gps.start}>
-                {started ? 'Actualizar ubicación y retomar' : 'Estoy en camino'}
+                {started ? 'Actualizar ubicación y retomar' : gps.message ? 'Reintentar ubicación' : 'Estoy en camino'}
               </Button>
             )}
-            {gps.phase === 'locating' && <span role="status" className="self-center text-label text-ink-muted">Buscando señal GPS…</span>}
+            {gps.phase === 'locating' && <span role="status" className="self-center text-label text-ink-muted">Obteniendo la primera ubicación…</span>}
             {(gps.phase !== 'idle' || status === 'en_route') && (
               <Button variant="secondary" onClick={() => setDecision('pause')}>Detener seguimiento</Button>
             )}
@@ -217,11 +217,13 @@ function JourneyScreen({ id, userId }: { id: string; userId: string }) {
                 {feed.online && feed.validated && !feed.connected && !terminated && (
                   <p role="status" className="text-caption text-ink-muted">Reconectando en tiempo real. Las actualizaciones se consultan de forma periódica.</p>
                 )}
-                {age !== null && feed.validated && <p className="text-label text-ink-muted">Última lectura GPS {elapsed(age / 1000)}.</p>}
-                {freshPosition && (
+                {feed.online && feed.validated && feed.connected && status === 'en_route' && (
+                  <p className="text-caption text-ink-muted">Conexión en tiempo real activa.</p>
+                )}
+                {status === 'en_route' && age !== null && feed.validated && <p className="text-label text-ink-muted">Última ubicación recibida {elapsed(age / 1000)}.</p>}
+                {position && (
                   <p className="text-caption text-ink-muted">
-                    Ubicación reciente · precisión de ±{Math.ceil(freshPosition.accuracy)} m
-                    {freshPosition.accuracy > TRACKING.lowAccuracyMeters ? ' (señal de baja precisión)' : ''}
+                    {position.accuracy > TRACKING.lowAccuracyMeters ? 'Ubicación aproximada' : 'Precisión GPS'} · margen de ±{Math.ceil(position.accuracy)} m
                   </p>
                 )}
                 {status === 'en_route' && feed.validated && !freshPosition && (

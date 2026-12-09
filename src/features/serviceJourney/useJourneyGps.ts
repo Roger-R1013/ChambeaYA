@@ -6,6 +6,7 @@ import { classifyFix, shouldPublishFix, TRACKING, trackingBackoff, type JourneyF
 type GpsPhase = 'idle' | 'locating' | 'sharing'
 
 const GPS_OPTIONS = { enableHighAccuracy: true, maximumAge: 0, timeout: TRACKING.gpsTimeoutMs }
+const FIRST_FIX_OPTIONS = { enableHighAccuracy: false, maximumAge: TRACKING.initialFixMaxAgeMs, timeout: TRACKING.gpsTimeoutMs }
 const ARRIVAL_REFRESH_ERRORS = new Set(['journey_arrival_fix_stale', 'journey_arrival_low_accuracy', 'journey_arrival_outside_radius'])
 const RESUME_FOR_ARRIVAL = 'Retoma el seguimiento en este dispositivo para confirmar tu llegada.'
 
@@ -33,6 +34,7 @@ interface ActiveWatch {
   startRequest?: Promise<unknown>
   started: boolean
   busy: boolean
+  arriving: boolean
   reading: boolean
   failures: number
   retryAfter: number
@@ -89,11 +91,15 @@ export function useJourneyGps(id: string, refresh: () => void, terminated: boole
     }
     setMessage(null)
     const watch: ActiveWatch = {
-      session: crypto.randomUUID(), started: false, busy: false, reading: false,
+      session: crypto.randomUUID(), started: false, busy: false, arriving: false, reading: false,
       failures: 0, retryAfter: 0, lastActivity: 0, lastReadAttempt: Date.now(),
     }
     active.current = watch
     setPhase('locating')
+
+    let initialTimer: number | undefined
+    // Conserva la primera lectura para reintentar el mismo inicio si se pierde la respuesta.
+    let firstPoint: JourneyFix | undefined
 
     function canUpdate() {
       return active.current === watch && document.visibilityState === 'visible' && navigator.onLine
@@ -101,30 +107,37 @@ export function useJourneyGps(id: string, refresh: () => void, terminated: boole
 
     async function flush() {
       const now = Date.now()
-      if (!canUpdate() || watch.busy || now < watch.retryAfter) return
-      const point = watch.latest
+      if (!canUpdate() || watch.busy || watch.arriving || now < watch.retryAfter) return
+      const point = watch.started ? watch.latest : firstPoint ?? watch.latest
       const publish = point && shouldPublishFix(point, watch.sent, now)
       if (!publish && (!watch.started || now - watch.lastActivity < TRACKING.heartbeatMs)) return
 
       watch.busy = true
       try {
-        if (!watch.started) {
-          watch.startRequest = serviceJourney.start(id, watch.session)
+        if (!watch.started && point) {
+          firstPoint = point
+          watch.startRequest = serviceJourney.start(id, watch.session, point)
           await watch.startRequest
           watch.started = true
-          watch.lastActivity = now
           if (active.current !== watch) return
+          window.clearTimeout(initialTimer)
+          watch.lastActivity = now
+          watch.sent = { point, at: now }
+          if (watch.latest === point) watch.latest = undefined
+          watch.failures = 0
           setPhase('sharing')
+          setMessage(null)
           refresh()
+          return
         }
         if (!canUpdate()) return
         if (publish && point && shouldPublishFix(point, watch.sent, Date.now())) {
           const sentAt = Date.now()
           const saved = await serviceJourney.publish(id, watch.session, point)
           if (active.current !== watch) return
-          if (watch.latest === point) watch.latest = undefined
           if (saved) {
-            if (!watch.sent || watch.failures > 0) refresh()
+            if (watch.latest === point) watch.latest = undefined
+            if (watch.failures > 0) refresh()
             watch.lastActivity = sentAt
             watch.sent = { point, at: sentAt }
             setMessage(null)
@@ -161,12 +174,7 @@ export function useJourneyGps(id: string, refresh: () => void, terminated: boole
     function receive(position: GeolocationPosition) {
       if (active.current !== watch) return
       const point = toJourneyFix(position)
-      const quality = classifyFix(point, lastValid, Date.now())
-      if (quality === 'old') return
-      if (quality !== 'valid') {
-        setMessage(quality === 'jump' ? 'Esperando una lectura GPS que confirme el desplazamiento.' : 'Esperando una ubicación con mejor precisión GPS.')
-        return
-      }
+      if (classifyFix(point, lastValid, Date.now()) !== 'valid') return
       lastValid = point
       watch.latest = point
       void flush()
@@ -179,8 +187,8 @@ export function useJourneyGps(id: string, refresh: () => void, terminated: boole
         setPhase('idle')
         setMessage('Permiso de ubicación denegado. Puedes cambiarlo en los permisos de este sitio.')
         refresh()
-      } else {
-        setMessage('El GPS dejó de responder. Esperando una nueva lectura.')
+      } else if (watch.started && Date.now() - (lastValid?.timestamp ?? 0) >= TRACKING.freshMs) {
+        setMessage('GPS sin una lectura reciente. Buscando señal para actualizar la ubicación.')
       }
     }
 
@@ -200,7 +208,15 @@ export function useJourneyGps(id: string, refresh: () => void, terminated: boole
     }
 
     try {
-      watch.watchId = navigator.geolocation.watchPosition(receive, handleGpsError, GPS_OPTIONS)
+      initialTimer = window.setTimeout(() => {
+        if (active.current !== watch || watch.started) return
+        pauseInBackground(clearWatch())
+        setPhase('idle')
+        setMessage(firstPoint
+          ? 'No se pudo confirmar el inicio del seguimiento. Comprueba tu conexión y reintenta.'
+          : 'No obtuvimos una ubicación válida a tiempo. Comprueba la señal y reintenta.')
+        refresh()
+      }, TRACKING.initialFixWaitMs)
       const timer = window.setInterval(tick, TRACKING.tickMs)
       const reconnect = () => {
         watch.retryAfter = 0
@@ -209,10 +225,13 @@ export function useJourneyGps(id: string, refresh: () => void, terminated: boole
       window.addEventListener('online', reconnect)
       document.addEventListener('visibilitychange', tick)
       watch.stopTimer = () => {
+        window.clearTimeout(initialTimer)
         window.clearInterval(timer)
         window.removeEventListener('online', reconnect)
         document.removeEventListener('visibilitychange', tick)
       }
+      watch.watchId = navigator.geolocation.watchPosition(receive, handleGpsError, GPS_OPTIONS)
+      navigator.geolocation.getCurrentPosition(receive, handleGpsError, FIRST_FIX_OPTIONS)
     } catch {
       clearWatch()
       setPhase('idle')
@@ -223,6 +242,7 @@ export function useJourneyGps(id: string, refresh: () => void, terminated: boole
   async function arrive() {
     const watch = active.current
     if (!watch?.started) throw new Error(RESUME_FOR_ARRIVAL)
+    watch.arriving = true
     try {
       try {
         await serviceJourney.finish(id, 'arrive', watch.session)
@@ -230,7 +250,7 @@ export function useJourneyGps(id: string, refresh: () => void, terminated: boole
         if (!(cause instanceof JourneyError) || !cause.code || !ARRIVAL_REFRESH_ERRORS.has(cause.code)) throw cause
         const fix = await readArrivalFix()
         if (active.current !== watch) throw new Error(RESUME_FOR_ARRIVAL, { cause })
-        const quality = classifyFix(fix, watch.sent?.point, Date.now())
+        const quality = classifyFix(fix, watch.sent?.point, Date.now(), TRACKING.arrivalAccuracyMeters)
         if (quality === 'imprecise') {
           throw new Error('No pudimos comprobar tu ubicación con suficiente precisión. Intenta actualizarla.', { cause })
         }
@@ -249,6 +269,7 @@ export function useJourneyGps(id: string, refresh: () => void, terminated: boole
         setMessage(null)
       }
     } finally {
+      watch.arriving = false
       // Conserva el seguimiento ante una validación rechazada o una respuesta perdida.
       refresh()
     }
