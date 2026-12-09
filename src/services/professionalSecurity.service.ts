@@ -73,10 +73,19 @@ export function securityError(error: { message: string; code?: string } | null, 
   return toDataError(error, fallback)
 }
 
-export async function securityRpc<T>(name: string, args: Record<string, unknown> = {}, signal?: AbortSignal): Promise<T> {
+export async function securityRpc<T>(name: string, args: Record<string, unknown> = {}, signal?: AbortSignal, failureMessage?: string): Promise<T> {
   const request = requireSupabase().rpc(name, args)
   const { data, error } = await (signal ? request.abortSignal(signal) : request)
-  if (error) throw securityError(error, 'No se pudo completar la operación. Inténtalo de nuevo.')
+  if (error) {
+    if (!failureMessage) throw securityError(error, 'No se pudo completar la operación. Inténtalo de nuevo.')
+
+    const message = error.code === '25006'
+      ? 'La base de datos rechazó una escritura en una transacción de solo lectura.'
+      : securityError(error, failureMessage).message
+    // Exponer el código técnico sin incluir detalles de filas, documentos ni credenciales.
+    const code = /^[A-Z0-9]{5,8}$/.test(error.code) ? ` · ${error.code}` : ''
+    throw new Error(`${message} (${name}${code})`)
+  }
   return data as T
 }
 

@@ -135,8 +135,8 @@ function CaseQueue({ refreshKey, onReviewed, initialWorker }: { refreshKey: numb
 function ProfessionalCase({ worker, refreshKey, onReviewed }: { worker: string; refreshKey: number; onReviewed: () => void }) {
   const load = useCallback(async (signal: AbortSignal) => {
     const [file, avatar] = await Promise.all([
-      securityRpc<CaseFile | null>('admin_phase4_security_case', { p_worker: worker }, signal),
-      securityRpc<AvatarProposal | null>('admin_pending_worker_avatar', { p_worker: worker }, signal),
+      securityRpc<CaseFile | null>('admin_phase4_security_case', { p_worker: worker }, signal, 'Supabase no pudo cargar el expediente de identidad.'),
+      securityRpc<AvatarProposal | null>('admin_pending_worker_avatar', { p_worker: worker }, signal, 'Supabase no pudo consultar la foto de perfil propuesta.'),
     ])
     return file ? { ...file, avatar } : null
   }, [worker])
